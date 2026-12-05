@@ -1,7 +1,7 @@
 {
     "testId": "7b44b146-1621-4334-9d10-585202420d47",
     "name": "FlowForge",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "manifestVersion": 2,
     "requirements": {
         "apps": [
