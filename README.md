@@ -5,7 +5,7 @@ Plan and build campaign variants from a prompt.
 FlowForge is an add-on for Adobe Express that turns one approved design into a set of campaign variants. Describe the job in plain language, for example "Spanish and French versions, each as an Instagram Story and a LinkedIn post, in our Dark palette". FlowForge turns that into a typed, step-by-step plan you can review and edit, checks it against your document, and then generates new pages from the master. The master page is never modified.
 
 - Website and help: https://hafizsaab72.github.io/FlowForge/
-- Support: support@loremind.in
+- Support: mohammedhaffiz10@gmail.com
 - Known limitations: [LIMITATIONS.md](LIMITATIONS.md)
 
 ## What it does
