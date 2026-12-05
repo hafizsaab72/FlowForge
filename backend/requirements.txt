@@ -6,6 +6,8 @@ pydantic-settings==2.16.4
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.9
 jsonschema==4.26.0
+# Outbound HTTP (the Gemini provider calls the generateContent REST API directly)
+httpx==0.29.0
 # LLM providers (imported lazily; only the one selected by LLM_PROVIDER is used)
 anthropic==2.17.0
 openai==3.65.0

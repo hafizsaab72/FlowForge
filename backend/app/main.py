@@ -26,6 +26,10 @@ from app.store import init_db
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("app")
+# httpx logs every request URL at INFO (the Gemini provider uses httpx). Keep those loggers to warnings
+# and errors so outbound calls don't flood the logs.
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 
 class CatchAllMiddleware:

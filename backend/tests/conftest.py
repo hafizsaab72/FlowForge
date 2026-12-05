@@ -30,6 +30,7 @@ def make_client(tmp_path, monkeypatch):
             "SAFETY_CLASSIFIER": "off",
             "OPENAI_API_KEY": "",
             "ANTHROPIC_API_KEY": "",
+            "GEMINI_API_KEY": "",
             "ENVIRONMENT": "test",
         }
         for key, value in {**base, **env}.items():

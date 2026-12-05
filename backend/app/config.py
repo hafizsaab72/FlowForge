@@ -9,6 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_MODELS = {
     "anthropic": "claude-sonnet-5-5",
     "openai": "gpt-5.5",
+    # Comma-separated list: tried in order when a model is busy, missing or slow.
+    "gemini": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
     "mock": "mock-1",
 }
 
@@ -24,12 +26,13 @@ class Settings(BaseSettings):
     environment: Literal["development", "production", "test"] = "development"
 
     # LLM
-    llm_provider: Literal["anthropic", "openai", "mock"] = "mock"
+    llm_provider: Literal["anthropic", "openai", "gemini", "mock"] = "mock"
     llm_model: str = ""  # empty -> DEFAULT_MODELS[llm_provider]
     llm_effort: Literal["", "low", "medium", "high"] = ""  # empty -> provider default
     llm_timeout_seconds: float = 90.0
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
 
     # HTTP
     allowed_origins: str = "https://localhost:5241,http://localhost:5250"
