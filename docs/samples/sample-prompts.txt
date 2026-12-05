@@ -1,0 +1,62 @@
+# FlowForge sample prompts and test setup
+
+Use these to test FlowForge end to end. Everything here is fictional sample content.
+
+## 1. Master page to create (2 minutes)
+
+Create a new Adobe Express design, size 1080 x 1080 (Instagram square post), with:
+
+| Element | Content | Style |
+| --- | --- | --- |
+| Background | Solid color `#FFFFFF` | |
+| Brand name (text) | `Lumina` | Bold, color `#0F1A2E` |
+| Headline (text) | `Summer Sale: 30% off everything` | Large, color `#0F1A2E` |
+| Body (text) | `Fresh styles for long days. Online and in stores until 31 August.` | Medium, color `#334155` |
+| Button shape | Rectangle | Fill `#2DD4A7` |
+| Call to action (text, on the button) | `Shop now` | Color `#0F1A2E` |
+| Legal line (text) | `Terms apply. Lumina is a registered trademark.` | Small, color `#64748B` |
+
+## 2. Brand palette to define in FlowForge
+
+Palette name: **Dark**
+
+| Color in master | Use instead |
+| --- | --- |
+| `#FFFFFF` (background) | `#0F1A2E` |
+| `#0F1A2E` (headline, brand) | `#FFFFFF` |
+| `#334155` (body) | `#CBD5E1` |
+| `#64748B` (legal) | `#94A3B8` |
+| `#2DD4A7` (button) | `#2DD4A7` (unchanged) |
+
+## 3. Glossary
+
+| Term | Rule |
+| --- | --- |
+| `Lumina` | Protected: never translate |
+| `Shop now` | Spanish: `Compra ya`; French: `Acheter`; German: `Jetzt kaufen` |
+
+## 4. Prompts
+
+**A. Main reviewer test (creates 4 pages)**
+
+> Create Spanish and French versions. Make an Instagram Story and a LinkedIn post for each language. Use the Dark palette.
+
+Expected plan: Localize copy (es, fr) > Apply brand palette (Dark) > Adapt format (Instagram Story 1080 x 1920, LinkedIn post 1200 x 627) > Fit text > Create outputs. Preflight shows 4 outputs. The master page is unchanged after the run.
+
+**B. Text-fit stress test (creates 3 pages)**
+
+> German, Dutch and Portuguese versions of this post, same size. Keep text at least 80% of its original size.
+
+German usually runs longer, so expect at least one output to use a shorter AI suggestion or be marked needs review. This shows the fit and review flow.
+
+**C. Palette only (creates 1 page)**
+
+> Make a dark version of this post. No translation.
+
+**D. Reuse a saved pipeline**
+
+On the Review the plan screen for prompt A, click Save pipeline and name it `Summer social` (before you click Check and Run). Create a second master (change the headline to `New arrivals are here`), go to that page, open FlowForge and click Use current page so it becomes the master. Then under Saved pipelines click Open next to `Summer social`, click Check, then Run, without typing a prompt.
+
+**E. Italian, all formats (creates 3 pages)**
+
+> Italian version as a square post, an Instagram Story and a LinkedIn post.

@@ -131,7 +131,7 @@
 </div>
 <p>Click any output to go to its page in the document.</p>
 <h3>When translated text is too long</h3>
-<p>FlowForge first reflows the text, then adjusts the text box, then shrinks the text down to the minimum size you set. If it is still too long, the summary shows a shorter AI suggestion. Choose <strong class="ui">Use shorter text</strong> to apply it, or <strong class="ui">Keep for review</strong> to leave the text as it is and keep the page marked Needs review. FlowForge never hides a problem.</p>
+<p>FlowForge first reflows the text (one-line text that sits directly on the page instead gets more room on its line, inside the page margins), then adjusts the text box, then shrinks the text down to the minimum size you set. Text keeps its alignment while it changes: a title that looks centred stays centred, and right-aligned text keeps its right edge. If it is still too long, the summary shows a shorter AI suggestion. Choose <strong class="ui">Use shorter text</strong> to apply it, or <strong class="ui">Keep for review</strong> to leave the text as it is and keep the page marked Needs review. FlowForge never hides a problem.</p>
 <p><strong class="ui">Retry failed</strong> runs the failed outputs again. It is safe to use: it does not create duplicate pages. Click <strong class="ui">Done</strong> when you have finished.</p>
 
 <h2 id="reuse">6. Save and reuse a pipeline</h2>
@@ -182,7 +182,7 @@
 
 <h2 id="faq">Frequently asked questions</h2>
 <h3>Why am I asked for permission before anything is sent?</h3>
-<p>To plan and translate, FlowForge sends your prompt, a description of the page's layout (sizes, text roles and lengths, colours) and, for translation, the text of your text boxes to the FlowForge server, which passes it to an AI provider. Nothing is sent until you choose <strong class="ui">Allow and continue</strong>. The <a href="privacy.html">privacy policy</a> lists every item.</p>
+<p>To plan and translate, FlowForge sends your prompt, a description of the page's layout (sizes, text roles and lengths, colours) and, for translation, the text of your text boxes to the FlowForge server, which passes it to the AI provider configured on the server (Google Gemini, Anthropic or OpenAI). Nothing is sent until you choose <strong class="ui">Allow and continue</strong>. The <a href="privacy.html">privacy policy</a> lists every item.</p>
 <h3>Does FlowForge change my master page?</h3>
 <p>No. It only adds new pages.</p>
 <h3>Is AI-generated content accurate?</h3>

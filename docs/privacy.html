@@ -28,7 +28,7 @@
   </header>
   <main class="wrap">
 <h1>Privacy Policy</h1>
-<p class="meta">Last updated: 2026-12-05</p>
+<p class="meta">Last updated: 2026-12-06</p>
 <p>This policy explains what data the FlowForge add-on for Adobe Express ("FlowForge", "we") uses, why, where it goes and how long it is kept. FlowForge is published by Mohammed Hafiz.</p>
 
 <h2>The short version</h2>
@@ -36,11 +36,11 @@
   <li>Nothing is sent until you choose <strong>Allow and continue</strong> in the add-on.</li>
   <li>We send only what is needed for the task you asked for. Page text is sent only for translation and shorter-text suggestions, and is not stored.</li>
   <li>We store your saved settings and a record of your runs (no page text), so you can reuse them. You can delete all of it at any time with <strong>Delete my saved data</strong> in Settings.</li>
-  <li>We do not sell your data, use it for advertising, or use it to train AI models.</li>
+  <li>We do not sell your data, use it for advertising, or train AI models on it. If the server uses the Gemini API free tier, Google may use AI requests to improve its products (see Service providers).</li>
 </ul>
 
 <h2>What is sent, and where</h2>
-<p>Data goes from the add-on in your browser to the FlowForge backend over HTTPS, and from there to the AI provider configured on the server (Anthropic or OpenAI).</p>
+<p>Data goes from the add-on in your browser to the FlowForge backend over HTTPS, and from there to the AI provider configured on the server (Google Gemini, Anthropic or OpenAI).</p>
 <div class="table-wrap">
 <table>
   <thead><tr><th>When</th><th>What is sent</th></tr></thead>
@@ -59,7 +59,7 @@
     </tr>
     <tr>
       <td>Content safety</td>
-      <td>A keyword blocklist runs on the FlowForge server. If the server has an OpenAI key configured, prompts and texts are also checked by OpenAI's moderation service, even when Anthropic generates the result.</td>
+      <td>A keyword blocklist runs on the FlowForge server. If the server has an OpenAI key configured, prompts and texts are also checked by OpenAI's moderation service, even when another provider generates the result.</td>
     </tr>
   </tbody>
 </table>
@@ -92,7 +92,7 @@
 
 <h2>Service providers</h2>
 <ul>
-  <li><strong>AI providers:</strong> Anthropic or OpenAI generate plans, translations and shorter-text suggestions; OpenAI's moderation service may check text as described above. Under their API terms they may keep API inputs and outputs for a limited time for abuse monitoring, and they do not use API data to train their models by default.</li>
+  <li><strong>AI providers:</strong> Anthropic, OpenAI or Google (Gemini API) generate plans, translations and shorter-text suggestions, depending on how the server is set up; OpenAI's moderation service may check text as described above. Under their API terms they may keep API inputs and outputs for a limited time for abuse monitoring. Anthropic and OpenAI do not use API data to train their models by default; Google does not for paid Gemini API use, but on the Gemini API free tier Google may use inputs and outputs to improve its products.</li>
   <li><strong>Hosting:</strong> the provider that runs the FlowForge backend and stores the data described above.</li>
 </ul>
 <p>We do not share your data with anyone else, except where the law requires it.</p>
