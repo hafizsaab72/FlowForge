@@ -1,0 +1,31 @@
+{
+    "testId": "7b44b146-1621-4334-9d10-585202420d47",
+    "name": "FlowForge",
+    "version": "1.0.0",
+    "manifestVersion": 2,
+    "requirements": {
+        "apps": [
+            {
+                "name": "Express",
+                "apiVersion": 1,
+                "supportedDeviceClass": [
+                    "desktop"
+                ]
+            }
+        ]
+    },
+    "entryPoints": [
+        {
+            "type": "panel",
+            "id": "panel1",
+            "main": "index.html",
+            "documentSandbox": "code.js",
+            "permissions": {
+                "sandbox": [
+                    "allow-popups",
+                    "allow-popups-to-escape-sandbox"
+                ]
+            }
+        }
+    ]
+}

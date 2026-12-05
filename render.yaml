@@ -1,0 +1,49 @@
+# Render Blueprint for the backend (https://render.com/docs/blueprint-spec).
+# Secrets and per-add-on values use sync: false, so Render asks for them when the Blueprint is applied.
+#
+# Persistent disk: SQLite (the default DATABASE_URL) only survives deploys on a disk, and disks
+# need a paid instance type. Alternatives: set DATABASE_URL to a Render Postgres instance, or accept
+# that daily quota counters reset on each deploy (free plan, no disk).
+services:
+  - type: web
+    name: flowforge-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: LLM_PROVIDER
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: DAILY_QUOTA
+        sync: false
+      - key: REVIEWER_UNLIMITED
+        sync: false
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: RUN_RATE_LIMIT_PER_MINUTE
+        value: "600"
+      - key: RUN_RETENTION_DAYS
+        sync: false
+      - key: SAFETY_CLASSIFIER
+        value: "on"
+      - key: MAX_UPLOAD_MB
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+    disk:
+      name: data
+      mountPath: /app/data
+      sizeGB: 1

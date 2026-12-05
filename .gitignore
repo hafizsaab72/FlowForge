@@ -1,0 +1,24 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node / add-on
+node_modules/
+dist/
+dist.zip
+dist-harness/
+*.tsbuildinfo
+
+# Python / backend
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+data/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

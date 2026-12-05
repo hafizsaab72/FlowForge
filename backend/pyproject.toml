@@ -1,0 +1,23 @@
+[project]
+name = "addon-backend"
+version = "0.1.0"
+description = "FastAPI backend for an Adobe Express add-on."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["B008"]  # FastAPI uses function calls (Depends/Header) in argument defaults
+
+[tool.ruff.lint.per-file-ignores]
+# The prompt parser and its tests match typographic quotes and the multiplication sign on purpose.
+"app/flowforge/fallback.py" = ["RUF001"]
+"tests/test_fallback.py" = ["RUF001"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

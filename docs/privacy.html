@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy | FlowForge</title>
+  <meta name="description" content="What the FlowForge add-on for Adobe Express sends, where it goes, what is stored and for how long.">
+  <link rel="canonical" href="https://hafizsaab72.github.io/FlowForge/privacy.html">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-144.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="assets/icon.svg" alt="" width="30" height="30">FlowForge</a>
+      <nav aria-label="Main">
+        <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="help.html">Help</a></li>
+        <li><a href="support.html">Support</a></li>
+        <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+        <li><a href="terms.html">Terms</a></li>
+        <li><a href="refund.html">Refunds</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+<h1>Privacy Policy</h1>
+<p class="meta">Last updated: 2026-12-05</p>
+<p>This policy explains what data the FlowForge add-on for Adobe Express ("FlowForge", "we") uses, why, where it goes and how long it is kept. FlowForge is published by Mohammed Hafiz.</p>
+
+<h2>The short version</h2>
+<ul>
+  <li>Nothing is sent until you choose <strong>Allow and continue</strong> in the add-on.</li>
+  <li>We send only what is needed for the task you asked for. Page text is sent only for translation and shorter-text suggestions, and is not stored.</li>
+  <li>We store your saved settings and a record of your runs (no page text), so you can reuse them. You can delete all of it at any time with <strong>Delete my saved data</strong> in Settings.</li>
+  <li>We do not sell your data, use it for advertising, or use it to train AI models.</li>
+</ul>
+
+<h2>What is sent, and where</h2>
+<p>Data goes from the add-on in your browser to the FlowForge backend over HTTPS, and from there to the AI provider configured on the server (Anthropic or OpenAI).</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>When</th><th>What is sent</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Building a plan</td>
+      <td>Your prompt; the optional settings you chose (languages, formats, palette, tone); and the page structure: page width and height, number of pages, each text box's role (headline, body, call to action, legal or other) and character count, number of images, the hex colours used, and the number of unsupported elements. <strong>No page text and no page image are sent for planning.</strong></td>
+    </tr>
+    <tr>
+      <td>Translating</td>
+      <td>The text of the master page's text boxes being translated, with each box's role; the target language; the tone; your protected terms; and the selected glossary. The sample preview on the plan screen translates the headline only.</td>
+    </tr>
+    <tr>
+      <td>Suggesting shorter text</td>
+      <td>The translated text that does not fit, its original text, and a target length.</td>
+    </tr>
+    <tr>
+      <td>Content safety</td>
+      <td>A keyword blocklist runs on the FlowForge server. If the server has an OpenAI key configured, prompts and texts are also checked by OpenAI's moderation service, even when Anthropic generates the result.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2>How we identify you</h2>
+<p>Only by a one-way hash of your Adobe user ID, which the add-on gets from Adobe Express and sends with each request. We do not receive your name, email address or password.</p>
+
+<h2>What we store on our server</h2>
+<p>Everything below is keyed by the hashed Adobe user ID.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Data</th><th>Contents</th><th>Kept for</th></tr></thead>
+  <tbody>
+    <tr><td>Palettes</td><td>Palette names and colour pairs.</td><td>Until you delete them.</td></tr>
+    <tr><td>Glossaries</td><td>Terms, their translations per language, and Never translate lists.</td><td>Until you delete them.</td></tr>
+    <tr><td>Saved pipelines</td><td>Every saved version, with its settings: steps, languages, formats, protected terms, colours, IDs of elements kept unchanged, and the page naming pattern.</td><td>Until you delete them.</td></tr>
+    <tr><td>Run records</td><td>Run ID, start and end times, an unchangeable copy of the pipeline you approved, the master page ID, and for each output its name, page ID, status, and short reason codes and messages written by the add-on (a message can name a protected term or a page name). <strong>No page text.</strong></td><td>Deleted automatically after 90 days. Only your latest 200 runs are kept.</td></tr>
+    <tr><td>Usage counts</td><td>The number of requests per day, used for the daily usage limit.</td><td>Until you delete your data.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Page text sent for translation or shorter-text suggestions is processed in memory and is not stored by FlowForge.</p>
+
+<h2>Server logs</h2>
+<p>Server logs record request paths, status codes, IDs, counts and timings. They do not contain your prompt or page content. Logs are rotated by the hosting provider.</p>
+
+<h2>What is stored on your device</h2>
+<p>The add-on uses Adobe Express add-on client storage on your device to remember your consent choice and an unsent draft of your prompt and plan. This stays on your device.</p>
+
+<h2>Service providers</h2>
+<ul>
+  <li><strong>AI providers:</strong> Anthropic or OpenAI generate plans, translations and shorter-text suggestions; OpenAI's moderation service may check text as described above. Under their API terms they may keep API inputs and outputs for a limited time for abuse monitoring, and they do not use API data to train their models by default.</li>
+  <li><strong>Hosting:</strong> the provider that runs the FlowForge backend and stores the data described above.</li>
+</ul>
+<p>We do not share your data with anyone else, except where the law requires it.</p>
+
+<h2>Your choices and rights</h2>
+<ul>
+  <li><strong>Delete everything now:</strong> in FlowForge, open Settings and click <strong>Delete my saved data</strong>. It immediately deletes your palettes, glossaries, saved pipelines, run records and usage counts.</li>
+  <li><strong>Delete single items:</strong> delete any palette or glossary in Settings.</li>
+  <li><strong>Ask what we hold:</strong> email <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a> to ask what is stored for your account, or to ask us to delete it. We will respond within 30 days.</li>
+  <li><strong>Stop using FlowForge:</strong> remove it from Adobe Express at any time. If you choose <strong>Not now</strong> on the consent panel, nothing is sent.</li>
+</ul>
+
+<h2>Children</h2>
+<p>FlowForge is not directed at children under 13 (or the minimum age in your country), and we do not knowingly collect their data.</p>
+
+<h2>Security</h2>
+<p>Data is sent over HTTPS. API keys are kept only on the server, never in the add-on.</p>
+
+<h2>Changes</h2>
+<p>If we change this policy, we will update the date above. Significant changes will also be noted in the add-on's release notes.</p>
+
+<h2>Contact</h2>
+<p>Mohammed Hafiz, <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a></p>
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <p>&copy; 2026 Mohammed Hafiz. FlowForge is an add-on for Adobe Express. Adobe and Adobe Express are trademarks of Adobe. FlowForge is not made or endorsed by Adobe.</p>
+      <ul>
+        <li><a href="help.html">Help</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="terms.html">Terms</a></li>
+        <li><a href="refund.html">Refunds</a></li>
+        <li><a href="support.html">Support</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24395F"/>
+      <stop offset="0.55" stop-color="#111D35"/>
+      <stop offset="1" stop-color="#070D1A"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.72" cy="0.3" r="0.45">
+      <stop offset="0" stop-color="#2DD4A7" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#2DD4A7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flow" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#0F8A70"/>
+      <stop offset="0.5" stop-color="#2DD4A7"/>
+      <stop offset="1" stop-color="#C4FFEC"/>
+    </linearGradient>
+    <linearGradient id="doc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#C6D3E8"/>
+    </linearGradient>
+    <radialGradient id="node" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#2E4677"/>
+      <stop offset="1" stop-color="#0E1830"/>
+    </radialGradient>
+    <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="sh" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g stroke="#2DD4A7" stroke-opacity="0.1" stroke-width="3">
+    <line x1="-20" y1="330" x2="540" y2="230"/>
+    <line x1="-20" y1="400" x2="540" y2="300"/>
+    <line x1="-20" y1="470" x2="540" y2="370"/>
+  </g>
+  <rect width="512" height="512" rx="112" fill="url(#halo)"/>
+  <!-- flow (drawn first so the master page sits on top of its start) -->
+  <path d="M150 380 C214 380 200 290 262 290 C326 290 312 196 352 190" fill="none" stroke="#000000" stroke-opacity="0.5" stroke-width="54" stroke-linecap="round" filter="url(#blur)" transform="translate(0 16)"/>
+  <path d="M150 380 C214 380 200 290 262 290 C326 290 312 196 352 190" fill="none" stroke="url(#flow)" stroke-width="48" stroke-linecap="round"/>
+  <path d="M156 372 C214 372 200 282 262 282 C324 282 312 190 350 182" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="8" stroke-linecap="round"/>
+  <!-- master page -->
+  <g filter="url(#sh)" transform="rotate(-8 120 390)">
+    <rect x="46" y="300" width="148" height="182" rx="20" fill="url(#doc)"/>
+    <rect x="66" y="322" width="108" height="62" rx="10" fill="#2DD4A7"/>
+    <rect x="66" y="400" width="86" height="14" rx="7" fill="#1B2A4A"/>
+    <rect x="66" y="424" width="108" height="11" rx="5.5" fill="#8FA3C4"/>
+    <rect x="66" y="445" width="70" height="11" rx="5.5" fill="#8FA3C4"/>
+  </g>
+  <!-- node -->
+  <circle cx="262" cy="290" r="44" fill="url(#node)" stroke="#2DD4A7" stroke-width="14"/>
+  <circle cx="262" cy="290" r="16" fill="#C4FFEC"/>
+  <!-- spark -->
+  <g filter="url(#glow)">
+    <path d="M374 44 C384 136 406 160 494 170 C406 180 384 204 374 296 C364 204 342 180 254 170 C342 160 364 136 374 44 Z" fill="#6FF2CC"/>
+    <path d="M374 100 C380 148 394 162 442 170 C394 178 380 192 374 240 C368 192 354 178 306 170 C354 162 368 148 374 100 Z" fill="#FFFFFF"/>
+  </g>
+  <path d="M448 300 C450 318 455 323 473 326 C455 329 450 334 448 352 C446 334 441 329 423 326 C441 323 446 318 448 300 Z" fill="#C4FFEC" opacity="0.85"/>
+</svg>

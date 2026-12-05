@@ -1,0 +1,49 @@
+{
+    "name": "flowforge-add-on",
+    "version": "1.0.0",
+    "private": true,
+    "description": "FlowForge: plan and build campaign variants from a prompt (Adobe Express add-on).",
+    "scripts": {
+        "clean": "ccweb-add-on-scripts clean --analytics off",
+        "build": "ccweb-add-on-scripts build --use webpack --analytics off",
+        "start": "ccweb-add-on-scripts start --use webpack --analytics off",
+        "package": "ccweb-add-on-scripts package --use webpack --analytics off",
+        "typecheck": "tsc --noEmit && tsc --noEmit -p src/ui && tsc --noEmit -p src/sandbox && tsc --noEmit -p harness",
+        "harness:build": "webpack --config webpack.harness.config.js",
+        "harness": "npm run harness:build && node harness/serve.mjs",
+        "test": "vitest run"
+    },
+    "keywords": [
+        "Adobe",
+        "Creative Cloud Web",
+        "Add-on",
+        "panel"
+    ],
+    "dependencies": {
+        "@swc-react/action-button": "1.7.0",
+        "@swc-react/button": "1.7.0",
+        "@swc-react/checkbox": "1.7.0",
+        "@swc-react/divider": "1.7.0",
+        "@swc-react/link": "1.7.0",
+        "@swc-react/progress-bar": "1.7.0",
+        "@swc-react/progress-circle": "1.7.0",
+        "@swc-react/theme": "1.7.0",
+        "react": "18.2.0",
+        "react-dom": "18.2.0"
+    },
+    "devDependencies": {
+        "@adobe/ccweb-add-on-scripts": "3.11.0",
+        "@types/adobe__ccweb-add-on-sdk": "1.3.0",
+        "@types/react": "18.2.21",
+        "@types/react-dom": "18.2.7",
+        "copy-webpack-plugin": "11.0.0",
+        "css-loader": "6.8.1",
+        "html-webpack-plugin": "5.5.3",
+        "style-loader": "3.3.3",
+        "ts-loader": "9.5.1",
+        "typescript": "5.3.2",
+        "vitest": "3.2.4",
+        "webpack": "5.98.0",
+        "webpack-cli": "6.0.1"
+    }
+}

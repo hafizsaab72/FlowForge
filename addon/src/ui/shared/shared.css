@@ -1,0 +1,246 @@
+/* Shared panel styles. Colours come from Spectrum tokens so light/dark follow Adobe Express. */
+
+.app-theme {
+    display: block;
+    min-height: 100vh;
+    background-color: var(--spectrum-background-layer-1-color, var(--spectrum-gray-50, #fff));
+    color: var(--spectrum-body-color, var(--spectrum-gray-800, #222));
+    font-family: var(--spectrum-sans-font-family-stack, "adobe-clean", "Source Sans Pro", -apple-system, sans-serif);
+    font-size: var(--spectrum-font-size-100, 14px);
+    line-height: 1.45;
+    --app-gap: 12px;
+    --app-pad: 16px;
+    --app-muted: var(--spectrum-gray-700, #464646);
+    --app-border: var(--spectrum-gray-300, #d5d5d5);
+    --app-surface: var(--spectrum-gray-100, #f3f3f3);
+    --app-radius: 8px;
+}
+
+/* Shell: designed for the 320px Adobe Express panel; never scrolls horizontally. */
+.shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
+}
+.shell__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px var(--app-pad);
+    border-bottom: 1px solid var(--app-border);
+}
+.shell__name {
+    font-weight: 700;
+    font-size: var(--spectrum-font-size-200, 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.shell__help {
+    flex: none;
+}
+.shell__content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-gap);
+    padding: var(--app-pad);
+    min-width: 0;
+}
+.shell__title {
+    margin: 0;
+    font-size: var(--spectrum-font-size-300, 18px);
+}
+.shell__footer {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px var(--app-pad);
+    border-top: 1px solid var(--app-border);
+    background-color: inherit;
+}
+.shell > .banner {
+    margin: 12px var(--app-pad) 0;
+}
+
+/* StatusBanner */
+.banner {
+    display: grid;
+    grid-template-columns: 20px 1fr;
+    gap: 4px 8px;
+    align-items: start;
+    padding: 10px 12px;
+    border-radius: var(--app-radius);
+    border: 1px solid var(--app-border);
+    border-left-width: 4px;
+    background-color: var(--app-surface);
+}
+.banner--error {
+    border-left-color: var(--spectrum-negative-visual-color, #d31510);
+}
+.banner--info {
+    border-left-color: var(--spectrum-informative-visual-color, #0265dc);
+}
+.banner--success {
+    border-left-color: var(--spectrum-positive-visual-color, #007a4d);
+}
+.banner--offline {
+    border-left-color: var(--spectrum-notice-visual-color, #e68619);
+}
+.banner__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--spectrum-gray-50, #fff);
+    background-color: var(--app-muted);
+}
+.banner--error .banner__icon {
+    background-color: var(--spectrum-negative-visual-color, #d31510);
+}
+.banner--info .banner__icon {
+    background-color: var(--spectrum-informative-visual-color, #0265dc);
+}
+.banner--success .banner__icon {
+    background-color: var(--spectrum-positive-visual-color, #007a4d);
+}
+.banner--offline .banner__icon {
+    background-color: var(--spectrum-notice-visual-color, #e68619);
+}
+.banner__message {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.banner__actions {
+    grid-column: 2;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* EmptyState */
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    padding: 24px 8px;
+}
+.empty__art {
+    color: var(--app-muted);
+}
+.empty__title {
+    margin: 0;
+    font-size: var(--spectrum-font-size-200, 16px);
+}
+.empty__text {
+    margin: 0 0 8px;
+    color: var(--app-muted);
+}
+
+/* AiNotice */
+.ai-notice {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: var(--app-radius);
+    background-color: var(--app-surface);
+    color: var(--app-muted);
+    font-size: var(--spectrum-font-size-75, 12px);
+}
+.ai-notice--compact {
+    padding: 6px 8px;
+}
+.ai-notice__badge {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--app-muted);
+    border: 1px solid var(--app-border);
+}
+.ai-notice__text {
+    margin: 0;
+}
+
+/* JobProgress */
+.job {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--app-radius);
+    border: 1px solid var(--app-border);
+}
+.job__bar {
+    width: 100%;
+}
+.job__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.job__hint {
+    margin: 0;
+    color: var(--app-muted);
+    font-size: var(--spectrum-font-size-75, 12px);
+}
+
+/* ConsentGate */
+.consent {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.consent__title {
+    margin: 0;
+    font-size: var(--spectrum-font-size-200, 16px);
+}
+.consent__text {
+    margin: 0;
+}
+.consent__list {
+    margin: 0;
+    padding-left: 20px;
+}
+.consent__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+/* Utilities */
+.center {
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+}
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-gap);
+}
+.muted {
+    color: var(--app-muted);
+}
+.full-width {
+    width: 100%;
+}

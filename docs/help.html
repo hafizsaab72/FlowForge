@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help | FlowForge</title>
+  <meta name="description" content="How to use FlowForge in Adobe Express: describe a campaign, review the plan, check it and create new pages.">
+  <link rel="canonical" href="https://hafizsaab72.github.io/FlowForge/help.html">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-144.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="assets/icon.svg" alt="" width="30" height="30">FlowForge</a>
+      <nav aria-label="Main">
+        <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="help.html" aria-current="page">Help</a></li>
+        <li><a href="support.html">Support</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="terms.html">Terms</a></li>
+        <li><a href="refund.html">Refunds</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+<h1>Help</h1>
+<p class="lead">FlowForge is an Adobe Express add-on that turns one approved design into a set of campaign variants: other languages, other formats and other colour treatments. You describe the job in plain language, review the plan, and FlowForge creates new pages. Your master page is never changed.</p>
+
+<h2 id="contents">On this page</h2>
+<ul class="toc">
+  <li><a href="#before">Before you start</a></li>
+  <li><a href="#describe">1. Describe the campaign</a></li>
+  <li><a href="#plan">2. Review the plan</a></li>
+  <li><a href="#preflight">3. Preflight</a></li>
+  <li><a href="#run">4. Run</a></li>
+  <li><a href="#summary">5. Run summary</a></li>
+  <li><a href="#reuse">6. Save and reuse a pipeline</a></li>
+  <li><a href="#settings">Settings: palettes and glossaries</a></li>
+  <li><a href="#history">History</a></li>
+  <li><a href="#languages">Languages and formats</a></li>
+  <li><a href="#limits">Limits</a></li>
+  <li><a href="#troubleshooting">Troubleshooting</a></li>
+  <li><a href="#faq">Frequently asked questions</a></li>
+</ul>
+
+<h2 id="before">Before you start</h2>
+<ul>
+  <li>Open the approved design (your master page) in Adobe Express.</li>
+  <li>Keep text in text boxes. FlowForge translates and fits text boxes; other elements are carried across as they are.</li>
+  <li>No sign-in to FlowForge is needed.</li>
+  <li>The first time you use FlowForge, a <strong>Before you start</strong> panel lists what is sent to the FlowForge server. Choose <strong class="ui">Allow and continue</strong> to go on. If you choose <strong class="ui">Not now</strong>, nothing is sent.</li>
+</ul>
+
+<h2 id="describe">1. Describe the campaign</h2>
+<p>Open FlowForge from the <strong>Add-ons</strong> panel. The first screen is <strong>New campaign</strong>. The header shows FlowForge with two buttons: <strong class="ui">Settings</strong> and <strong class="ui">History</strong>.</p>
+<p>In <strong>Describe the campaign</strong>, type what you need, for example:</p>
+<blockquote>Create Spanish and French versions. Make an Instagram Story and a LinkedIn post for each language. Use our Dark palette.</blockquote>
+<p>Open <strong>More options</strong> if you want to choose settings directly instead of, or as well as, writing them in the prompt:</p>
+<ul>
+  <li><strong>Languages:</strong> tick Spanish, French, German, Italian, Portuguese or Dutch.</li>
+  <li><strong>Formats:</strong> tick Instagram post, Instagram portrait, Instagram Story, LinkedIn post, Facebook post, X post, YouTube thumbnail or Pinterest pin.</li>
+  <li><strong>Palette:</strong> choose one of the palettes you saved in <a href="#settings">Settings</a>.</li>
+  <li><strong>Tone:</strong> the tone to use for translations.</li>
+</ul>
+<p>Click <strong class="ui">Build plan</strong>.</p>
+<p>Below the prompt, <strong>Saved pipelines</strong> lists the pipelines you have saved, with their name and version (for example "v2"). Click <strong class="ui">Open</strong> next to one to load it straight into the plan, without typing a prompt.</p>
+
+<h2 id="plan">2. Review the plan</h2>
+<p>FlowForge uses generative AI to turn your request into a numbered list of step cards on the <strong>Review the plan</strong> screen. Each card has its settings as fields you can edit inline.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Step</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>Localize copy</td><td>Translates the text boxes into the languages you chose, using your glossary and protected terms.</td></tr>
+    <tr><td>Apply brand palette</td><td>Swaps colours using a palette you defined. Elements listed under <strong>Keep unchanged</strong> keep their colours.</td></tr>
+    <tr><td>Adapt format</td><td>Creates pages at new sizes, such as Instagram Story (1080 x 1920) or LinkedIn post (1200 x 627).</td></tr>
+    <tr><td>Fit text</td><td>Keeps translated text inside its box, down to the minimum text size you set (see <a href="#summary">Run summary</a>).</td></tr>
+    <tr><td>Create outputs</td><td>Names the new pages and adds them to the document.</td></tr>
+  </tbody>
+</table>
+</div>
+<h3>Reordering steps</h3>
+<p>Use <strong class="ui">Move up</strong> and <strong class="ui">Move down</strong> on a card. They are only enabled where the order still makes sense:</p>
+<ul>
+  <li><strong>Fit text</strong> and <strong>Create outputs</strong> are marked <strong>Fixed position</strong>. Fit text must come after Localize copy and Adapt format, and Create outputs is always last.</li>
+  <li><strong>Apply brand palette</strong> can move freely before them.</li>
+</ul>
+<h3>Keep unchanged</h3>
+<p>In the <strong>Apply brand palette</strong> card, the <strong>Keep unchanged</strong> list shows the elements of your master page. Select logos or any other element whose colours must not change.</p>
+<h3>Preview</h3>
+<p>The <strong>Preview</strong> card shows the formats and languages in the plan, a sample translation of your headline (only the headline is translated for this preview), and how many pages the run will create.</p>
+<p>An AI notice on this screen reminds you that the plan and translations are AI-generated and may be inaccurate.</p>
+<h3>Buttons</h3>
+<ul>
+  <li><strong class="ui">Check</strong> runs <a href="#preflight">preflight</a>.</li>
+  <li><strong class="ui">Save pipeline</strong> saves the plan and its settings under a name so you can reuse it. Saving again with a name that already exists creates a new version (v2, v3 and so on); earlier versions are kept.</li>
+</ul>
+
+<h2 id="preflight">3. Preflight</h2>
+<p>After you click <strong class="ui">Check</strong>, the <strong>Preflight</strong> screen shows a checklist:</p>
+<ul>
+  <li>The plan is valid.</li>
+  <li>Required settings are filled in.</li>
+  <li>Page limit: the new pages fit in the document. An Adobe Express document holds up to 99 pages.</li>
+  <li>Supported elements: complex groups, masks and text on a path are copied unchanged and flagged.</li>
+  <li>The fonts used in the master are available for editing.</li>
+  <li>Protected terms and glossary.</li>
+  <li>The palette's colours are found in the master.</li>
+</ul>
+<p><strong class="ui">Run</strong> stays disabled while any check fails. Go back to the plan, fix the problem, and check again.</p>
+
+<h2 id="run">4. Run</h2>
+<p>Click <strong class="ui">Run</strong>. FlowForge creates the new pages one at a time and shows a progress bar. You can click <strong class="ui">Cancel</strong> at any time; pages already created stay in the document. Your master page is never changed.</p>
+
+<h2 id="summary">5. Run summary</h2>
+<p>When the run ends, the <strong>Run summary</strong> lists every output with a status and the reason:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>Complete</td><td>The page was created and every step was applied.</td></tr>
+    <tr><td>Partial</td><td>The page was created, but part of it could not be adapted. The reason tells you what to fix by hand.</td></tr>
+    <tr><td>Failed</td><td>The page could not be created. Use <strong class="ui">Retry failed</strong>.</td></tr>
+    <tr><td>Needs review</td><td>The page was created, but something needs your eye, for example text that still does not fit.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Click any output to go to its page in the document.</p>
+<h3>When translated text is too long</h3>
+<p>FlowForge first reflows the text, then adjusts the text box, then shrinks the text down to the minimum size you set. If it is still too long, the summary shows a shorter AI suggestion. Choose <strong class="ui">Use shorter text</strong> to apply it, or <strong class="ui">Keep for review</strong> to leave the text as it is and keep the page marked Needs review. FlowForge never hides a problem.</p>
+<p><strong class="ui">Retry failed</strong> runs the failed outputs again. It is safe to use: it does not create duplicate pages. Click <strong class="ui">Done</strong> when you have finished.</p>
+
+<h2 id="reuse">6. Save and reuse a pipeline</h2>
+<p>On the plan screen, click <strong class="ui">Save pipeline</strong> and give it a name, such as "Summer social". The pipeline keeps the steps and their settings (languages, formats, palette, protected terms, elements kept unchanged and the page naming pattern).</p>
+<p>For the next campaign, go to the new master page, open FlowForge and click <strong class="ui">Use current page</strong> (FlowForge remembers the master you chose last, even after it creates pages). Then find the pipeline under <strong>Saved pipelines</strong> and click <strong class="ui">Open</strong>. Then click <strong class="ui">Check</strong> and <strong class="ui">Run</strong>.</p>
+
+<h2 id="settings">Settings: palettes and glossaries</h2>
+<p>Click <strong class="ui">Settings</strong> in the header. The screen has two tabs.</p>
+<h3>Palettes</h3>
+<p>Click <strong class="ui">New palette</strong>. A palette is a name (for example "Dark") and a list of colour pairs: <strong>Color in master</strong> and the colour to <strong>Use instead</strong>. Click <strong class="ui">Save</strong>. Use <strong class="ui">Delete</strong> to remove a palette.</p>
+<h3>Glossaries</h3>
+<p>Click <strong class="ui">New glossary</strong>. Add terms with a fixed translation for each language (for example "Shop now" = "Compra ya" in Spanish), and add brand names, product names and legal lines to the <strong>Never translate</strong> list. Click <strong class="ui">Save</strong>. Use <strong class="ui">Delete</strong> to remove a glossary.</p>
+<h3>Delete my saved data</h3>
+<p>At the bottom of Settings, <strong class="ui">Delete my saved data</strong> immediately deletes everything FlowForge stores for you: palettes, glossaries, saved pipelines, run history and usage counts. This cannot be undone. Pages already created in your documents are not affected.</p>
+
+<h2 id="history">History</h2>
+<p>Click <strong class="ui">History</strong> in the header to see <strong>Run history</strong>, a list of your recent runs. Open one to see its run summary again. Run records are deleted automatically after 90 days.</p>
+
+<h2 id="languages">Languages and formats</h2>
+<p>This release supports Spanish, French, German, Italian, Portuguese and Dutch. Other languages and non-Latin scripts are not offered yet, because the fonts in many templates do not include the needed characters.</p>
+<p>Formats: Instagram post, Instagram portrait, Instagram Story, LinkedIn post, Facebook post, X post, YouTube thumbnail and Pinterest pin.</p>
+
+<h2 id="limits">Limits</h2>
+<ul>
+  <li><strong>Translations may be inaccurate.</strong> AI translation is a draft. Have a fluent speaker check important copy before you publish.</li>
+  <li><strong>99 pages per document.</strong> If a plan would create more pages than fit, preflight tells you. Run fewer languages or formats at a time, or start from a copy of the document.</li>
+  <li><strong>Supported elements.</strong> Text boxes and basic shapes are adapted. Complex groups, masks and text on a path are copied unchanged and may need a manual fix in new formats.</li>
+  <li><strong>Daily limit.</strong> Each user has a daily usage limit (50 AI requests by default), which resets at 00:00 UTC. Building a plan counts as one request and the sample headline on the plan screen as one more; a run counts one request per language, and each shorter-text suggestion counts as one. Prompt A in the sample uses about four. The panel tells you when you reach the limit.</li>
+  <li><strong>No publishing.</strong> FlowForge creates pages in your document. Exporting and posting are done with the normal Adobe Express tools.</li>
+</ul>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Problem</th><th>What to try</th></tr></thead>
+  <tbody>
+    <tr><td>The plan misunderstood my request</td><td>Edit the step fields directly, set Languages and Formats under More options, or rephrase the prompt.</td></tr>
+    <tr><td>A product name was translated</td><td>Add it to the glossary's Never translate list in Settings, select that glossary in the plan, and run again.</td></tr>
+    <tr><td>A logo changed colour</td><td>In Apply brand palette, add the logo to Keep unchanged.</td></tr>
+    <tr><td>Colours did not change</td><td>Each Color in master must exactly match a colour used in the master. Preflight shows which palette colours were found.</td></tr>
+    <tr><td>Run is disabled</td><td>A preflight check failed. Read its message, go back to the plan, fix it and click Check again.</td></tr>
+    <tr><td>Many pages are Needs review</td><td>Lower the minimum text size in Fit text, accept shorter suggestions, or give text boxes more room in the master.</td></tr>
+    <tr><td>Preflight says the document is full</td><td>Run fewer languages or formats at a time, or start from a copy of the document.</td></tr>
+    <tr><td>Some outputs failed</td><td>Click Retry failed in the run summary. It does not create duplicates.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="faq">Frequently asked questions</h2>
+<h3>Why am I asked for permission before anything is sent?</h3>
+<p>To plan and translate, FlowForge sends your prompt, a description of the page's layout (sizes, text roles and lengths, colours) and, for translation, the text of your text boxes to the FlowForge server, which passes it to an AI provider. Nothing is sent until you choose <strong class="ui">Allow and continue</strong>. The <a href="privacy.html">privacy policy</a> lists every item.</p>
+<h3>Does FlowForge change my master page?</h3>
+<p>No. It only adds new pages.</p>
+<h3>Is AI-generated content accurate?</h3>
+<p>Not always. AI-generated text, including translations, may be inaccurate. Review every page before you publish, use the glossary for terms that must be exact, and have a fluent speaker check important copy.</p>
+<h3>Is there a daily limit?</h3>
+<p>Yes. FlowForge is free, and each user has a daily usage limit. When you reach it, the panel tells you; the count resets at 00:00 UTC.</p>
+<h3>The add-on says I'm offline</h3>
+<p>Check your internet connection. The add-on picks up again automatically when the connection is back. If a run was interrupted, open the run summary and click Retry failed.</p>
+<h3>How do I delete my data?</h3>
+<p>Open Settings and click Delete my saved data. You can also email us.</p>
+
+<h2>Still need help?</h2>
+<p>See the <a href="support.html">support page</a> or email <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>.</p>
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <p>&copy; 2026 Mohammed Hafiz. FlowForge is an add-on for Adobe Express. Adobe and Adobe Express are trademarks of Adobe. FlowForge is not made or endorsed by Adobe.</p>
+      <ul>
+        <li><a href="help.html">Help</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="terms.html">Terms</a></li>
+        <li><a href="refund.html">Refunds</a></li>
+        <li><a href="support.html">Support</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

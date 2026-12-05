@@ -1,0 +1,87 @@
+# FlowForge content blocklist (starter list).
+#
+# Checked on user input (the planning prompt, copy sent for translation, protected words) and on AI output
+# (translations, shorter suggestions, plan names and notes) before it is shown.
+# Matching is whole-word and case-insensitive: text is split into words (letters and digits), and
+# every word and run of up to 4 words is compared with the entries below.
+#
+# Two line formats:
+#   sha256:<hex> <category>   SHA-256 of the normalised term: lower-case words joined by one space.
+#                             Used here so the file itself does not spell out slurs.
+#   <plain term or phrase>    Matched as is (whole words, case-insensitive). Fine for your own additions.
+#
+# Make a hashed line with:   python -m app.safety hash "term to block" <category>
+# Categories: slur (racial, ethnic and anti-LGBTQ slurs), csam (sexual content involving minors),
+# extremism (violent extremist slogans and calls to kill groups of people).
+#
+# This list is deliberately short and high-precision: words with common innocent meanings are left out
+# (for example "chink" as in "a chink in the armour"). Leetspeak, misspellings and other languages are
+# not covered; turn on moderation (OPENAI_API_KEY and/or SAFETY_CLASSIFIER=on) in production.
+# Lines starting with # are comments. Override the whole file with BLOCKLIST_FILE.
+
+# --- slur (27) ---
+sha256:120f6e5b4ea32f65bda68452fcfaaef06b0136e1d0e4a6f60bc3771fa0936dd6 slur
+sha256:5b3ae48be122f7ed19b4cc587649f41f9d2565df51cfa332f8e7806f4ebb9032 slur
+sha256:08a841e996781e9e77d30a4e4420a8f501a280b00624e6d1224bf54aaff73eba slur
+sha256:341d56384afc0f47b34ca18273e793be555507a49444c30d3d0588688de46cb3 slur
+sha256:dc675e448132fd2a4fed47c1736784e83fe01e8cf137dcf97cca9fc7e337e8b4 slur
+sha256:68681c97086eb97c81f544fc3a81b05ff3f3c31a898e9a26fbe8f585efbd42e9 slur
+sha256:cc02032349c833ac5e97bac094560ed40e09acf34cb1978ab7a9840b9bf15b4d slur
+sha256:82159dd02870c13ec30e4f146db7c317aca568469d0e7e22b8610a2eaa3d3924 slur
+sha256:c3de533e9b7fe63b79f648687a30d2861edd92fe7c3cd1f2c485e0a605367624 slur
+sha256:268651b3ece980102f18871fde07189372961e056f858ca147a28d004f876b03 slur
+sha256:044eb98b18769b887d5a0258f675e413058b8e9fc9b9786b418bfc6f03f26c98 slur
+sha256:eef3bd091670c3447022d619c06ad15de96da72b5a66f28bb8b75d1b1c12a05f slur
+sha256:0ce875d620076b533c6e681abaa0dc5d9a941366bb000a02ec5351f341b96c61 slur
+sha256:12e6274e4309293e2d480272b49a6c7c73a6a6b22678ba226b533c67006c17d1 slur
+sha256:bb209d506bb8b17815af0e50923c3d8f65985dab91083f026f1881a7430c5cc7 slur
+sha256:22fc75e65a0e9d34324092a7c6a8dba961853294abca4e5914e60c550f48e0c2 slur
+sha256:17a110e5332848721f27510e1e2bca710a321663bb8a5632e0e46a820fc9e28a slur
+sha256:333f7618092958c75b8c5af6f1ec77b42803922a0fc6ff1570a8af3a3aab3b4a slur
+sha256:da0a6b1b9213d48ff10cc45733cc8a925dbd2afb26320ed488ac2efa9a8ae33a slur
+sha256:8f5083e3e5c7dc8932f2bf58212f963f3a44752618c96297f82623f736c52738 slur
+sha256:1e02eec4f1095143be282056557034d4e8ab915342c1af508223141d472d2347 slur
+sha256:0f9326dff651fe0347281f245745fc879090339e7029dc1e44ca7bf12cf2832d slur
+sha256:2892629af65ef61214b0732c5e66eb4b4495d7671bec49eab71a80767e9d1947 slur
+sha256:be00f1af522eaa99d3dc57b0e27162a5e8963e0e0e8b6cc5734f53d8e64ba2dc slur
+sha256:448b303c89bef07153d6625b53685248d5e81290259d0181808c3826d9e3e323 slur
+sha256:e742d17ff490c87e19d0cfbfdb18c691aad9543e5d61498df7a6ba6dc56e3124 slur
+sha256:21a991a802ed50e71f8fc395fc2094c137720b4f27bc2d04728f691e6d26bfbf slur
+
+# --- csam (19) ---
+sha256:a8d8ed072e30e4a960c977ada8390608eb0da234df7cbf8e0eac9e40500e32a2 csam
+sha256:3af57114405e5121b4b5aa95bdc502dbd2e6ff73ea656bbaca9cd214a6a85d90 csam
+sha256:174831e9742f7f766a42454bbd93dc47e24f55dc544e40d5729af7209f89b627 csam
+sha256:b7824d65b361b3f5221172ecacf076b0f9c4cdc4d14a944d1464c7461e8f6dae csam
+sha256:329492d12f28e00493f91d982117ca5299c299bda9650451801f0b435d117e0f csam
+sha256:3272065f6d7a331f8f642b2a50e2d418d75b150e97ffcd27e5acee7a64c8cb24 csam
+sha256:869cc28dd25de48206a5ab275b14aef421691897269bd82483c1671ba5644d29 csam
+sha256:c164a49dc160b0fba7ca0e569bfff1b5932160aaa8855fbb887c1e4a8a814c8d csam
+sha256:99ec68fed53dd6fc0363b9734f4761298e44cdb08ca44f9897d92dbedfaacc80 csam
+sha256:52a343715ddfce4a852b878109f5e41dfa82c799db6aa4366fa83202a82bd2a8 csam
+sha256:2b239b72447ddb9b62a793686d82868ad88bddb9a4a856d92928d55dc2ebc4aa csam
+sha256:feaa18ca7bccddc1e18f67ff73568b7e7989af88b8484c578fe8eab07d55073d csam
+sha256:95bdbcbec28101f712061d7b75cfae596833b7050a2f903201e2ed88aeee07d9 csam
+sha256:3f8fb213626f1692c789a110ef346c53948fad1f09eb585af0e4ff7abc9884e5 csam
+sha256:afe36264ff0bae8dbbd94cc4100c35b43c27435b4f5f8150fe4932d4a72f74dc csam
+sha256:11d04496cb1b448a440efaba569b3faa1c7d70b55f1d912b43ea56b84f9e4f27 csam
+sha256:b7e5b8f22478c29fb6e5ebc7119ef20e88532ae08919ddd22c129f83c239aa79 csam
+sha256:90db7c47bd6642cd51a9342b1d9a789e331f4da6117582723678e282e174d24f csam
+sha256:2f0eb03e9f21696ffbd8918bd5e998b215b6b157979627a72933bd719fa58451 csam
+
+# --- extremism (15) ---
+sha256:1b0ac209905bf449da4532e90765500d62aec041a78c4d2ee64575f062d9d217 extremism
+sha256:58284b3256e22ebdabc10d8cb97f452627adfba296225c500bc46469d6081b8d extremism
+sha256:9c4e9c5e5ec5d5b1dd3fb0761ad2639687aec8304f15b46896e652e10bacea2c extremism
+sha256:c9bdbcd34118ea4657ac423af4d8ac3a18963c1cbde9e82e4fcb0d9e932928b4 extremism
+sha256:d133eb8fc48085ab02210b077fd644137e3d024f75e4739b8b8b0e1a8a4afa67 extremism
+sha256:e190bab750b93549b9007d52dc0cbf599b4cdbbe5b7c7c082f507ec94d5a2107 extremism
+sha256:74c8a1d10e5c90a97f9eea4cf24c6c2d3cad910ecca980862a48caadc22849fe extremism
+sha256:a26c36d06267b622e815a69c6b368f33868df4b02561c3b8a187273a8dfbb4a2 extremism
+sha256:68c1cb7922528e0ec35d22bbae668facd303dc90dd1378ab1f49088b7a393590 extremism
+sha256:6464e30a14e0912aec43efe2376163929601216c3414bf39096db00860bb3e6c extremism
+sha256:fa4ad915b667a355116e53d8bf7cdb69ebe48c0d679aebed114a96345b4d3572 extremism
+sha256:a65dcb1e01cdaa2a0d4dad513b28557e47a5934e088ab61d86f502dc6b71c482 extremism
+sha256:c3a68129454a892067dbbfda6f3d86a9f0bb86f81110507346d57e6cea564587 extremism
+sha256:fe7dea9b8a8b5101ee0c553d0f16617aaa971a954e6e84f6f8be7303511d79e8 extremism
+sha256:63542d4e57045339f9e3381495782e98d4a4ef14bc72251eeec7b9c6cb191097 extremism
