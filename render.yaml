@@ -1,9 +1,16 @@
 # Render Blueprint for the backend (https://render.com/docs/blueprint-spec).
-# Secrets and per-add-on values use sync: false, so Render asks for them when the Blueprint is applied.
+# Only secrets use sync: false, so Render asks for them when the Blueprint is applied. GEMINI_API_KEY is
+# required with the settings below; leave ANTHROPIC_API_KEY and OPENAI_API_KEY blank unless you switch
+# LLM_PROVIDER (a set OPENAI_API_KEY also turns on OpenAI's moderation check).
 #
-# Persistent disk: SQLite (the default DATABASE_URL) only survives deploys on a disk, and disks
-# need a paid instance type. Alternatives: set DATABASE_URL to a Render Postgres instance, or accept
-# that daily quota counters reset on each deploy (free plan, no disk).
+# Free plan: no card needed. The service sleeps after 15 minutes idle (about a minute to wake) and
+# has no persistent disk, so SQLite data (palettes, glossaries, saved pipelines, run records, quota
+# counters) resets on each deploy or restart. For long-term use, switch to plan: starter and add the
+# disk block below, or point DATABASE_URL at a hosted Postgres.
+#   disk:
+#     name: data
+#     mountPath: /app/data
+#     sizeGB: 1
 services:
   - type: web
     name: flowforge-backend
@@ -11,39 +18,43 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    plan: starter
+    plan: free
     healthCheckPath: /health
     autoDeploy: true
     envVars:
       - key: ENVIRONMENT
         value: production
       - key: LLM_PROVIDER
-        sync: false
+        value: gemini
       - key: LLM_MODEL
-        sync: false
+        # Tried in order: the second is used when the first is busy or unavailable.
+        value: gemini-3.5-flash-lite,gemini-3.1-flash-lite
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: OPENAI_API_KEY
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: ALLOWED_ORIGINS
-        sync: false
+        # FlowForge's add-on origin, assigned by Adobe Express, plus local dev.
+        value: https://wjg96hj0n.wxp.adobe-addons.com,https://localhost:5241
       - key: DAILY_QUOTA
-        sync: false
+        value: "50"
       - key: REVIEWER_UNLIMITED
-        sync: false
+        value: "*"  # unlimited while Adobe reviews; set to empty after approval
       - key: RATE_LIMIT_PER_MINUTE
         value: "60"
       - key: RUN_RATE_LIMIT_PER_MINUTE
         value: "600"
       - key: RUN_RETENTION_DAYS
-        sync: false
+        value: "90"
       - key: SAFETY_CLASSIFIER
+        # Production with a real provider needs a model-based safety check: this one uses the same
+        # provider (Gemini). Setting OPENAI_API_KEY adds OpenAI's moderation check as well.
         value: "on"
       - key: MAX_UPLOAD_MB
-        sync: false
+        value: "10"
       - key: DATABASE_URL
-        sync: false
-    disk:
-      name: data
-      mountPath: /app/data
-      sizeGB: 1
+        value: sqlite:////app/data/app.db
+      - key: LLM_TIMEOUT_SECONDS
+        value: "90"

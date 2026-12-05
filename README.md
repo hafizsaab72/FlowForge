@@ -43,7 +43,7 @@ Backend (backend/, FastAPI, Python 3.12)
  ├─ routers/runs.py       run ledger: runs + run_outputs, claim/result/finish, idempotency keys
  ├─ routers/me.py         export / delete everything for the user
  ├─ flowforge/policy.py   schema + policy validation (pure, unit-tested)
- ├─ llm.py                anthropic | openai | mock (complete_json with strict schemas)
+ ├─ llm.py                anthropic | openai | gemini | mock (complete_json with strict schemas)
  ├─ safety.py             blocklist + OpenAI moderation + optional classifier, fail closed
  ├─ quota.py · ratelimit.py   daily quota on AI calls · per-minute guards on writes and on the run ledger
  └─ store.py              SQLite or Postgres (SQLAlchemy Core)
@@ -136,13 +136,15 @@ Keep `ALLOWED_ORIGINS` including `https://localhost:5241` while testing locally.
 
 ## Deploy the backend
 
-The backend is a standard Docker image: `backend/Dockerfile`, non-root, listens on `$PORT`.
+The backend is a standard Docker image: `backend/Dockerfile`, listens on `$PORT`. The entrypoint starts as root only to fix ownership of a mounted `/app/data` (Render and Docker volumes mount root-owned), then drops to the unprivileged `app` user.
 
 **Render:**
-1. Create a Blueprint from `render.yaml`. Render asks for the values marked `sync: false`.
+1. Create a Blueprint from `render.yaml`. It uses the free plan, Google Gemini (`gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite` when the first is busy) and FlowForge's add-on origin. Render asks only for the secrets marked `sync: false`: `GEMINI_API_KEY` (required) and `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` (leave blank unless you switch provider; an OpenAI key also turns on OpenAI moderation).
 2. `SAFETY_CLASSIFIER` is preset to `on`. Safety fails closed: in production with a real provider, AI text checks refuse with 503 unless `OPENAI_API_KEY` is set (moderation) or `SAFETY_CLASSIFIER=on`.
-3. Storage: SQLite needs the persistent disk declared in the Blueprint (paid instance type). Otherwise set `DATABASE_URL` to Postgres.
-4. Check `https://<service>.onrender.com/health`.
+3. `REVIEWER_UNLIMITED` is preset to `*` (no daily limit) for the marketplace review. Set it to empty after approval.
+4. Free plan: the service sleeps after 15 minutes idle, so the first request after a quiet period can take up to a minute. There is no persistent disk, so SQLite data (palettes, glossaries, saved pipelines, run records, quota counts) resets on each deploy or restart. For long-term use, switch to `plan: starter` with the disk block commented in `render.yaml`, or set `DATABASE_URL` to Postgres.
+5. Check `https://<service>.onrender.com/health`.
+6. Gemini API free tier: Google may use requests to improve its products (paid tier: not used). The privacy policy says so; keep it accurate if you change provider or tier.
 
 **Elsewhere:** `docker build -t flowforge-backend backend && docker run -p 8000:8000 --env-file .env flowforge-backend`.
 
@@ -180,12 +182,13 @@ Publish `docs/` with GitHub Pages (Settings → Pages → `docs/` folder).
 | `APP_NAME` | backend | `flowforge-backend` | Name in `/v1/meta` and logs. |
 | `ENVIRONMENT` | backend | `development` | `production` hides `/docs` and requires a model-based safety check. |
 | `PORT` | backend (Docker) | `8000` | Listen port. |
-| `LLM_PROVIDER` | backend | `mock` | `mock`, `anthropic` or `openai`. |
-| `LLM_MODEL` | backend | per provider | `claude-sonnet-5-5` (anthropic), `gpt-5.5` (openai). |
+| `LLM_PROVIDER` | backend | `mock` | `mock`, `anthropic`, `openai` or `gemini`. |
+| `LLM_MODEL` | backend | per provider | `claude-sonnet-5-5` (anthropic), `gpt-5.5` (openai), `gemini-3.5-flash-lite,gemini-3.1-flash-lite` (gemini; comma-separated models are tried in order). |
 | `LLM_EFFORT` | backend | empty | Optional `low`/`medium`/`high`. |
 | `LLM_TIMEOUT_SECONDS` | backend | `90` | LLM request timeout. |
 | `ANTHROPIC_API_KEY` | backend | empty | Secret. Required for `anthropic`. |
 | `OPENAI_API_KEY` | backend | empty | Secret. Required for `openai`; also enables moderation. |
+| `GEMINI_API_KEY` | backend | empty | Secret. Required for `gemini` (Google AI Studio key). |
 | `ALLOWED_ORIGINS` | backend | `https://localhost:5241,http://localhost:5250` | Comma-separated CORS origins. |
 | `MAX_UPLOAD_MB` | backend | `10` | Request body limit. |
 | `DATABASE_URL` | backend | `sqlite:///./data/app.db` | SQLite or Postgres URL. |
