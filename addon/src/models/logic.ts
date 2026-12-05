@@ -349,3 +349,89 @@ export function growBox(box: Rect, page: { width: number; height: number }, obst
     const height = Math.max(box.height, bottom - box.y);
     return { x, y: box.y, width, height };
 }
+
+// ---------------------------------------------------------------- point-text placement ----
+// Adobe Express keeps a point-text box's LEFT edge when its text changes (for left-aligned text the box
+// grows to the right; centre-aligned keeps its centre), and the Text panel's default "Title" is
+// left-aligned even though it looks centred. After translating or shrinking, the sandbox re-places such
+// text so it keeps what the designer meant and stays inside the page margins.
+
+/** Original text box facts needed to place a resized text box. */
+export interface PlaceBox {
+    /** Left edge inside the artboard. */
+    l: number;
+    /** Original width. */
+    w: number;
+    /** Artboard width. */
+    aw: number;
+    /** Alignment: l | c | r. */
+    al?: string;
+}
+
+/** Horizontal span allowed for text that may move sideways. */
+export interface Span {
+    lo: number;
+    hi: number;
+}
+
+/** Artboard width that counts as the side margin (5% each side). */
+export const SIDE_MARGIN = 0.05;
+
+/**
+ * Horizontal room for text that may be moved sideways: the artboard minus a 5% margin each side,
+ * widened to include the original box if the design already sat outside the margins.
+ */
+export function safeSpan(box: PlaceBox): Span {
+    const margin = box.aw * SIDE_MARGIN;
+    return { lo: Math.min(margin, box.l), hi: Math.max(box.aw - margin, box.l + box.w) };
+}
+
+/** Width available to point text that can be repositioned (see placeLeft). Never below the original width. */
+export function movableWidth(box: PlaceBox, span: Span = safeSpan(box)): number {
+    return Math.max(box.w, span.hi - span.lo);
+}
+
+/** True when a box sits centred on the artboard (within 3% of its width). */
+export function looksCentred(box: PlaceBox): boolean {
+    return Math.abs(box.l + box.w / 2 - box.aw / 2) <= box.aw * 0.03;
+}
+
+/**
+ * Where the left edge of a text box of width `width` should go:
+ * - centre-aligned text, or left-aligned text that sits centred on the artboard: keep its centre;
+ * - right-aligned text: keep the right edge;
+ * - other left-aligned text: keep the left edge;
+ * then slide it back inside `span` (default: the safe span) if it would cross it.
+ */
+export function placeLeft(box: PlaceBox, width: number, span: Span = safeSpan(box)): number {
+    const al = box.al ?? "l";
+    const center = box.l + box.w / 2;
+    let left: number;
+    if (al === "c" || (al !== "r" && looksCentred(box))) left = center - width / 2;
+    else if (al === "r") left = box.l + box.w - width;
+    else left = box.l;
+    if (width >= span.hi - span.lo) return span.lo;
+    return Math.min(Math.max(left, span.lo), span.hi - width);
+}
+
+/**
+ * The widest span point text may use on its line: the safe span, narrowed by a shape that contains the
+ * text (a button behind its label) and by elements beside it on the same band. Never narrower than the box.
+ */
+export function widenSpan(box: Rect, page: { width: number; height: number }, obstacles: Rect[]): Span {
+    const base = safeSpan({ l: box.x, w: box.width, aw: page.width });
+    let { lo, hi } = base;
+    const right = box.x + box.width;
+    for (const o of obstacles) {
+        if (insideRect(box, o, 0.5)) {
+            lo = Math.max(lo, o.x + 4);
+            hi = Math.min(hi, o.x + o.width - 4);
+            continue;
+        }
+        const sameBand = o.y < box.y + box.height && box.y < o.y + o.height;
+        if (!sameBand) continue;
+        if (o.x >= right - 0.5) hi = Math.min(hi, o.x - 4);
+        else if (o.x + o.width <= box.x + 0.5) lo = Math.max(lo, o.x + o.width + 4);
+    }
+    return { lo: Math.min(lo, box.x), hi: Math.max(hi, right) };
+}

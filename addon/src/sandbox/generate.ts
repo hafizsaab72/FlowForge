@@ -21,12 +21,14 @@ import {
     mapColor,
     missingProtected,
     paragraphRanges,
+    placeLeft,
     planAdapt,
     remapRunLengths,
     rgbToHex,
     runFitLadder,
     tokenMap,
     transformRect,
+    widenSpan,
     type FitMeasurer,
     type Rect
 } from "../models/logic";
@@ -40,7 +42,52 @@ const FIT_KEY = "ff:fit";
 const roleLabel = (role: Role) => ROLES.find(r => r.id === role)?.label ?? "Text";
 
 function errorText(error: unknown): string {
-    return error instanceof Error ? error.message.slice(0, 200) : "Unexpected error";
+    const message = error instanceof Error ? error.message : String(error ?? "");
+    return message.replace(/\s+/g, " ").trim().slice(0, 200) || "Unexpected error";
+}
+
+/** Alignment code used by placeLeft: l | c | r. TextAlignment: left 1, right 2, center 3, justifyLeft 4. */
+function alignOf(node: TextNode): "l" | "c" | "r" {
+    const align = node.textAlignment;
+    if (align === constants.TextAlignment.left || align === constants.TextAlignment.justifyLeft) return "l";
+    if (align === constants.TextAlignment.right) return "r";
+    return "c";
+}
+
+/** Non-text elements on the artboard that text should not grow into (full-page backgrounds excluded). */
+function obstaclesOn(artboard: ArtboardNode): Rect[] {
+    return artboard.children
+        .toArray()
+        .filter(n => !isText(n))
+        .map(n => boundsOn(n, artboard))
+        .filter(b => !(b.width >= artboard.width * 0.95 && b.height >= artboard.height * 0.95));
+}
+
+/** Point text (auto width) placed directly on an artboard: the only text that is moved sideways. */
+function movableArtboard(node: TextNode): ArtboardNode | null {
+    const parent = node.parent;
+    if (!parent || parent.type !== T.artboard) return null;
+    if (!node.isStandaloneText() || layoutKind(node) !== "autoWidth") return null;
+    return parent as ArtboardNode;
+}
+
+/**
+ * After the text of point text changes, Adobe Express keeps the box's left edge, so longer text grows to
+ * the right (and off the page). Slide it so it keeps the designer's anchor (centred-looking titles stay
+ * centred, right-aligned text keeps its right edge) and stays inside the 5% side margins and clear of
+ * neighbours on the same line. `box` is the original box in artboard coordinates.
+ */
+export function placePointText(node: TextNode, box: Rect | undefined): void {
+    if (!box) return;
+    const artboard = movableArtboard(node);
+    if (!artboard) return;
+    const b = boundsOn(node, artboard);
+    const span = widenSpan(box, { width: artboard.width, height: artboard.height }, obstaclesOn(artboard));
+    const left = placeLeft({ l: box.x, w: box.width, aw: artboard.width, al: alignOf(node) }, b.width, span);
+    const dx = left - b.x;
+    if (Math.abs(dx) < 0.5) return;
+    const t = node.translation;
+    node.translation = { x: t.x + dx, y: t.y };
 }
 
 // ---------------------------------------------------------------- text replacement ----
@@ -93,31 +140,37 @@ function maxFont(node: TextNode): number {
 }
 
 /** Implements the FitMeasurer for a real text node. */
-function measurerFor(node: TextNode, artboard: ArtboardNode, state: FitState, obstacles: Rect[]): FitMeasurer {
+function measurerFor(
+    node: TextNode,
+    artboard: ArtboardNode,
+    state: FitState,
+    obstacles: Rect[]
+): FitMeasurer & { reanchor(): void } {
     const page = { width: artboard.width, height: artboard.height };
     const topLevel = node.parent?.id === artboard.id;
+    const isPoint = () => node.isStandaloneText() && layoutKind(node) === "autoWidth";
+    // The widest line point text may use when it can be moved sideways (5% side margins, neighbours).
+    const lineSpan = topLevel ? widenSpan(state.orig, page, obstacles) : null;
     const reanchor = () => {
         if (!topLevel) return;
         const bl = node.boundsLocal;
         const b = boundsOn(node, artboard);
-        const align = node.textAlignment;
         const box = state.box;
-        let x = box.x + box.width / 2;
-        let localX = bl.x + bl.width / 2;
-        if (align === constants.TextAlignment.left || align === constants.TextAlignment.justifyLeft) {
-            x = box.x;
-            localX = bl.x;
-        } else if (align === constants.TextAlignment.right) {
-            x = box.x + box.width;
-            localX = bl.x + bl.width;
-        }
+        // Keep the designer's anchor relative to the original box (a left-aligned title that looks
+        // centred stays centred), inside the current allowed box.
+        const x = placeLeft(
+            { l: state.orig.x, w: state.orig.width, aw: page.width, al: alignOf(node) },
+            b.width,
+            { lo: box.x, hi: box.x + box.width }
+        );
         // Centre vertically in the original box; when taller, grow downward from its top.
         const grows = b.height > state.orig.height + 0.5;
         const y = grows ? state.orig.y : state.orig.y + state.orig.height / 2;
         const localY = grows ? bl.y : bl.y + bl.height / 2;
-        node.setPositionInParent({ x, y }, { x: localX, y: localY });
+        node.setPositionInParent({ x, y }, { x: bl.x, y: localY });
     };
     return {
+        reanchor,
         fits() {
             const b = boundsOn(node, artboard);
             const tolerance = Math.max(2, state.box.width * 0.01);
@@ -130,12 +183,21 @@ function measurerFor(node: TextNode, artboard: ArtboardNode, state: FitState, ob
             if (!node.isStandaloneText() || layoutKind(node) !== "autoWidth") return false;
             const b = boundsOn(node, artboard);
             if (!/\s/.test(node.fullContent.text.trim()) || b.width <= state.box.width) return false;
+            // Point text that can move sideways keeps one line when that line fits the widened span
+            // (adjustBox gives it that room) instead of wrapping into the original width.
+            if (lineSpan && b.width <= lineSpan.hi - lineSpan.lo + 0.5) return false;
             node.layout = { type: constants.TextLayout.autoHeight, width: state.box.width };
             reanchor();
             return true;
         },
         adjustBox() {
-            const grown = growBox(state.box, page, obstacles);
+            let grown = growBox(state.box, page, obstacles);
+            if (lineSpan && isPoint()) {
+                // Point text: use the whole line inside the side margins before anything is shrunk.
+                const lo = Math.min(lineSpan.lo, state.box.x);
+                const hi = Math.max(lineSpan.hi, state.box.x + state.box.width);
+                grown = { ...grown, x: lo, width: hi - lo };
+            }
             if (grown.width <= state.box.width + 0.5 && grown.height <= state.box.height + 0.5) return false;
             state.box = grown;
             if (node.isStandaloneText() && layoutKind(node) === "autoHeight") {
@@ -206,7 +268,16 @@ function runLocalize(ctx: Ctx, step: Extract<ExecStep, { type: "localize_copy" }
             continue;
         }
         const source = model.text;
-        replaceKeepingStyles(node, text);
+        try {
+            replaceKeepingStyles(node, text);
+            placePointText(node, ctx.boxes.get(node.id));
+        } catch (error) {
+            // One text box failing must not stop the rest of the page.
+            console.error("[FlowForge] translating a text box failed", error);
+            skipped++;
+            reason(ctx, "localize_failed", `${role}: the translation could not be written (${errorText(error)}).`);
+            continue;
+        }
         ctx.localized.add(node.id);
         done++;
         const missing = missingProtected(source, model.text, step.protectedStrings);
@@ -332,6 +403,11 @@ function runAdapt(ctx: Ctx, step: Extract<ExecStep, { type: "adapt_canvas" }>): 
     };
 }
 
+function isPointWidthChanged(node: TextNode, artboard: ArtboardNode, box: Rect): boolean {
+    if (node.parent?.id !== artboard.id || !node.isStandaloneText() || layoutKind(node) !== "autoWidth") return false;
+    return Math.abs(boundsOn(node, artboard).width - box.width) > 0.5;
+}
+
 function runFit(ctx: Ctx, step: Extract<ExecStep, { type: "fit_text" }>): StepReport {
     const { page, artboard } = ctx;
     const order = (role: Role) => {
@@ -342,11 +418,7 @@ function runFit(ctx: Ctx, step: Extract<ExecStep, { type: "fit_text" }>): StepRe
         .filter(e => isText(e.node))
         .map(e => e.node as TextNode)
         .sort((a, b) => order(ctx.roles.get(a.id) ?? "other") - order(ctx.roles.get(b.id) ?? "other"));
-    const obstacles = artboard.children
-        .toArray()
-        .filter(n => !isText(n))
-        .map(n => boundsOn(n, artboard))
-        .filter(b => !(b.width >= page.width * 0.95 && b.height >= page.height * 0.95));
+    const obstacles = obstaclesOn(artboard);
     const counts = { fits: 0, reflowed: 0, box_adjusted: 0, shrunk: 0, overflow: 0 };
     const min = Math.min(1, Math.max(0.5, step.minFontPct / 100));
     const seen = new Set<string>();
@@ -363,7 +435,17 @@ function runFit(ctx: Ctx, step: Extract<ExecStep, { type: "fit_text" }>): StepRe
             continue;
         }
         const state: FitState = { box: { ...box }, orig: { ...box }, base: model.characterStyleRanges.map(r => r.fontSize), min, maxLines: step.maxLines };
-        const result = runFitLadder(measurerFor(node, artboard, state, obstacles), min);
+        let result: ReturnType<typeof runFitLadder>;
+        try {
+            const measurer = measurerFor(node, artboard, state, obstacles);
+            // Text that got shorter "fits" at once, so put point text back on its anchor first.
+            if (isPointWidthChanged(node, artboard, box)) measurer.reanchor();
+            result = runFitLadder(measurer, min);
+        } catch (error) {
+            console.error("[FlowForge] fitting a text box failed", error);
+            reason(ctx, "fit_failed", `${roleLabel(role)}: the text could not be fitted (${errorText(error)}). Check it on the page.`);
+            continue;
+        }
         counts[result.outcome]++;
         if (result.outcome === "overflow") {
             const b = boundsOn(node, artboard);
@@ -473,6 +555,7 @@ function build(master: ActivePageNode, req: GenerateRequest): GenerateResult {
                 steps.push({ type: step.type, status: "ok", detail: `Named "${step.name}".` });
             }
         } catch (error) {
+            console.error(`[FlowForge] step ${step.type} failed`, error);
             failedSteps++;
             steps.push({ type: step.type, status: "failed", detail: errorText(error) });
             reason(ctx, "step_failed", `A step failed: ${errorText(error)}`, false);
@@ -507,7 +590,11 @@ export async function generateOutput(req: GenerateRequest): Promise<GenerateResu
         });
     } catch (error) {
         if ((error as { name?: string })?.name === constants.ErrorNames.userCancelled) return fail("cancelled", "Cancelled in Adobe Express.");
-        return fail("generate_failed", `This page could not be created: ${errorText(error)}`);
+        console.error("[FlowForge] generateOutput failed", error);
+        const failed = fail("generate_failed", `This page could not be created: ${errorText(error)}`);
+        // A half-built page tagged with this output: report it, so Retry replaces it instead of keeping it.
+        const orphan = pages.toArray().find(p => p.addOnData.getItem(OUT_KEY) === req.idempotencyKey);
+        return orphan ? { ...failed, pageId: orphan.id, pageName: orphan.name ?? "" } : failed;
     }
     return result ?? fail("generate_failed", "This page could not be created.");
 }
@@ -516,28 +603,33 @@ export async function applyText(req: ApplyTextRequest): Promise<ApplyTextResult>
     const target = findPage(req.pageId);
     if (!target) return { ok: false, fits: false, reason: "The page is no longer in this document." };
     let out: ApplyTextResult = { ok: false, fits: false, reason: "The text box was not found." };
-    await editor.documentRoot.pages.visitPages([target], page => {
-        const entry = walkPage(page).find(e => e.node.id === req.nodeId);
-        if (!entry || !isText(entry.node)) return;
-        const node = entry.node;
-        if (node.fullContent.hasUnavailableFonts()) {
-            out = { ok: false, fits: false, reason: "This text uses a font that is not available for editing." };
-            return;
-        }
-        replaceKeepingStyles(node, req.text);
-        const saved = node.addOnData.getItem(FIT_KEY);
-        const artboard = entry.artboard;
-        const current = boundsOn(node, artboard);
-        const info = saved ? (JSON.parse(saved) as FitState) : null;
-        const state: FitState = info ?? { box: current, orig: current, base: node.fullContent.characterStyleRanges.map(r => r.fontSize), min: 1, maxLines: null };
-        const obstacles = artboard.children
-            .toArray()
-            .filter(n => !isText(n))
-            .map(n => boundsOn(n, artboard));
-        const result = runFitLadder(measurerFor(node, artboard, state, obstacles), state.min);
-        if (result.outcome !== "overflow") node.addOnData.removeItem(FIT_KEY);
-        out = { ok: true, fits: result.outcome !== "overflow" };
-    });
+    try {
+        await editor.documentRoot.pages.visitPages([target], page => {
+            const entry = walkPage(page).find(e => e.node.id === req.nodeId);
+            if (!entry || !isText(entry.node)) return;
+            const node = entry.node;
+            if (node.fullContent.hasUnavailableFonts()) {
+                out = { ok: false, fits: false, reason: "This text uses a font that is not available for editing." };
+                return;
+            }
+            replaceKeepingStyles(node, req.text);
+            const saved = node.addOnData.getItem(FIT_KEY);
+            const artboard = entry.artboard;
+            const current = boundsOn(node, artboard);
+            const info = saved ? (JSON.parse(saved) as FitState) : null;
+            const state: FitState = info ?? { box: current, orig: current, base: node.fullContent.characterStyleRanges.map(r => r.fontSize), min: 1, maxLines: null };
+            const measurer = measurerFor(node, artboard, state, obstaclesOn(artboard));
+            // Start the shorter text from the original font size (the overflow left it at the minimum),
+            // which also puts point text back on its anchor.
+            if (info) measurer.setScale(1);
+            const result = runFitLadder(measurer, state.min);
+            if (result.outcome !== "overflow") node.addOnData.removeItem(FIT_KEY);
+            out = { ok: true, fits: result.outcome !== "overflow" };
+        });
+    } catch (error) {
+        console.error("[FlowForge] applying the shorter text failed", error);
+        return { ok: false, fits: false, reason: `The shorter text couldn't be applied (${errorText(error)}). Edit it on the page.` };
+    }
     return out;
 }
 

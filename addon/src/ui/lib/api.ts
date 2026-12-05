@@ -181,5 +181,10 @@ export interface BackendMeta {
 /** Turns anything thrown into a message that is safe to show in the panel. */
 export function errorMessage(error: unknown): string {
     if (error instanceof ApiError) return error.message;
-    return "Something went wrong. Please try again.";
+    // Unexpected errors (usually from the document sandbox): keep a short technical detail so the
+    // user can report it, and log the full error for debugging.
+    console.error("[FlowForge] unexpected error", error);
+    const detail = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+    const clean = detail.replace(/\s+/g, " ").trim().slice(0, 160);
+    return clean ? `Something went wrong (${clean}). Please try again.` : "Something went wrong. Please try again.";
 }

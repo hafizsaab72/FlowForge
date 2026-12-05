@@ -4,7 +4,7 @@
 //   suggestions for overflowing text -> report the result to the ledger.
 // Cancel takes effect between outputs; pages already created stay. Retrying is safe: the ledger and the
 // page's own idempotency tag both prevent duplicates.
-import type { DocumentSandboxApi, ExecStep, MasterContext, Overflow } from "../../models/DocumentSandboxApi";
+import type { DocumentSandboxApi, ExecStep, GenerateResult, MasterContext, Overflow } from "../../models/DocumentSandboxApi";
 import { findStep, localeName, type Reason, type Run, type RunOutput } from "../../models/pipeline";
 import { ApiError } from "./api";
 import { flowforge } from "./flowforge";
@@ -33,6 +33,12 @@ export interface RunOutcome {
     run: Run | null;
     stoppedOffline: boolean;
     cancelled: boolean;
+}
+
+/** Short, safe text for an unexpected error, shown in review reasons. */
+export function errorDetail(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error ?? "");
+    return message.replace(/\s+/g, " ").trim().slice(0, 120) || "unknown error";
 }
 
 type Translations = Map<string, { text: string; ok: boolean; missing: string[] }>;
@@ -133,7 +139,12 @@ export async function executeRun(
             }
             update({ ...output, status: "running" });
             if (output.page_id && (output.status === "failed" || output.status === "partial")) {
-                await sandbox.retirePage(output.page_id);
+                try {
+                    await sandbox.retirePage(output.page_id);
+                } catch (error) {
+                    // The old page stays; the new one is still created. Not worth stopping the run for.
+                    console.error("[FlowForge] retiring the previous page failed", error);
+                }
             }
             const steps: ExecStep[] = [];
             const extraReasons: Reason[] = [];
@@ -184,14 +195,28 @@ export async function executeRun(
                 .slice(0, outputs.findIndex(o => o.output_key === key))
                 .reverse()
                 .find(o => o.page_id && o.status !== "failed");
-            const result = await sandbox.generateOutput({
-                masterPageId: run.master_page_id,
-                runId: run.run_id,
-                outputKey: key,
-                idempotencyKey: output.idempotency_key,
-                afterPageId: previousPage?.page_id ?? null,
-                steps
-            });
+            let result: GenerateResult;
+            try {
+                result = await sandbox.generateOutput({
+                    masterPageId: run.master_page_id,
+                    runId: run.run_id,
+                    outputKey: key,
+                    idempotencyKey: output.idempotency_key,
+                    afterPageId: previousPage?.page_id ?? null,
+                    steps
+                });
+            } catch (error) {
+                // One output failing in the document must not stop the whole run: mark it Failed with the
+                // reason and go on. Retry is safe: the page's own tag prevents a duplicate.
+                console.error("[FlowForge] generateOutput failed", error);
+                await report(output, "failed", {
+                    reasons: [{ code: "generate_failed", message: `This page could not be created (${errorDetail(error)}).` }],
+                    steps: []
+                });
+                done++;
+                cb.onProgress(done, total, output.name);
+                continue;
+            }
             let status: "complete" | "partial" | "failed" | "needs_review" = result.status === "duplicate" ? "needs_review" : result.status;
             const reasons = [...result.reasons, ...extraReasons];
             if (result.status === "duplicate") {

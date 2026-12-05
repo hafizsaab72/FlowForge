@@ -13,6 +13,9 @@ import { AiNotice, AppShell, EmptyState, JobProgress, StatusBanner } from "../sh
 import { useFlow } from "../state";
 import { runStart } from "./PreflightScreen";
 
+/** Marker for "the master page could not be read", turned into a friendly message below. */
+const MASTER_UNREADABLE = "master page unreadable";
+
 /** Runs the approved plan output by output, then shows the run summary. */
 export function RunScreen() {
     const flow = useFlow();
@@ -36,8 +39,9 @@ export function RunScreen() {
             inFlight.current = null;
             const before = new Set(outputsRef.current.filter(o => o.page_id).map(o => o.output_key));
             void job.run(async (signal, setProgress) => {
-                const master = await sandbox.readMaster(run.master_page_id).catch(() => {
-                    throw new Error("master");
+                const master = await sandbox.readMaster(run.master_page_id).catch(error => {
+                    console.error("[FlowForge] reading the master page failed", error);
+                    throw new Error(MASTER_UNREADABLE);
                 });
                 setProgress(0);
                 const outcome = await executeRun(sandbox, run, master, keys, outputsRef.current, {
@@ -79,7 +83,7 @@ export function RunScreen() {
             setNotice({
                 kind: "error",
                 text:
-                    job.error === "Something went wrong. Please try again."
+                    job.error?.includes(MASTER_UNREADABLE)
                         ? "The run stopped: the master page could not be read. Open the document that holds it and click Retry failed."
                         : job.error ?? "The run stopped."
             });

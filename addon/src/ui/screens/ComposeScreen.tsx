@@ -19,7 +19,7 @@ export const CONSENT_ITEMS = [
 ];
 
 export const CONSENT_RETENTION =
-    "Page text is processed to create your pages and is not stored. Your palettes, glossaries, saved pipelines and run records (no page text) are kept for your account; run records are deleted after 90 days. You can delete everything in Settings.";
+    "Page text is processed to create your pages and is not stored. Your palettes, glossaries, saved pipelines and run records (no page text) are kept for your account; run records are deleted after 90 days. You can delete everything in Settings. AI requests go to our AI provider (Google Gemini, Anthropic or OpenAI, depending on how the server is set up).";
 
 function toggle<T>(list: T[] | null, value: T, on: boolean): T[] | null {
     const base = list ?? [];

@@ -7,16 +7,21 @@ import {
     hexToRgb,
     inferRoles,
     insideRect,
+    looksCentred,
     mapColor,
     missingProtected,
+    movableWidth,
     normalizeHex,
     paragraphRanges,
+    placeLeft,
     planAdapt,
     remapRunLengths,
     rgbToHex,
     runFitLadder,
+    safeSpan,
     tokenMap,
     transformRect,
+    widenSpan,
     type FitMeasurer
 } from "../src/models/logic";
 
@@ -247,5 +252,63 @@ describe("growBox", () => {
         const g = growBox({ x: 10, y: 900, width: 980, height: 40 }, page, []);
         expect(g.x).toBeGreaterThanOrEqual(10);
         expect(g.y + g.height).toBeLessThanOrEqual(960);
+    });
+});
+
+describe("point-text placement", () => {
+    it("gives movable point text the artboard minus 5% margins", () => {
+        expect(safeSpan({ l: 162.6, w: 75, aw: 400 })).toEqual({ lo: 20, hi: 380 });
+        expect(movableWidth({ l: 162.6, w: 75, aw: 400, al: "l" })).toBe(360);
+        // A design that already sat outside the margins keeps its own extent.
+        expect(safeSpan({ l: 5, w: 395, aw: 400 })).toEqual({ lo: 5, hi: 400 });
+        expect(movableWidth({ l: 5, w: 395, aw: 400 })).toBe(395);
+    });
+
+    it("keeps a centred-looking left-aligned title centred (real Adobe Express case)", () => {
+        // "Title" from the Text panel: left-aligned (textAlignment 1), left edge 162.6, 75 wide, 400 artboard.
+        const box = { l: 162.6, w: 75, aw: 400, al: "l" };
+        expect(looksCentred(box)).toBe(true);
+        expect(placeLeft(box, 227)).toBeCloseTo(86.6, 5);
+        expect(placeLeft(box, 50)).toBeCloseTo(175.1, 5); // a shorter translation stays centred too
+        expect(placeLeft(box, 360)).toBeCloseTo(20, 5);
+        expect(placeLeft(box, 500)).toBe(20);
+        // Unchanged width: no drift towards the exact artboard centre.
+        expect(placeLeft(box, 75)).toBeCloseTo(162.6, 5);
+    });
+
+    it("keeps left, centre and right anchors and slides back inside the margins", () => {
+        expect(placeLeft({ l: 40, w: 100, aw: 400, al: "l" }, 200)).toBe(40);
+        expect(placeLeft({ l: 40, w: 100, aw: 400, al: "l" }, 345)).toBe(35);
+        expect(placeLeft({ l: 150, w: 100, aw: 400, al: "c" }, 160)).toBe(120);
+        expect(placeLeft({ l: 260, w: 100, aw: 400, al: "r" }, 200)).toBe(160);
+        expect(placeLeft({ l: 260, w: 100, aw: 400, al: "r" }, 350)).toBe(20);
+        // Right-aligned text near the centre keeps its right edge (only left-aligned text is re-centred).
+        expect(placeLeft({ l: 150, w: 100, aw: 400, al: "r" }, 160)).toBe(90);
+    });
+
+    it("places inside a given span", () => {
+        const span = { lo: 100, hi: 300 };
+        expect(placeLeft({ l: 120, w: 60, aw: 400, al: "l" }, 150, span)).toBe(120);
+        expect(placeLeft({ l: 200, w: 60, aw: 400, al: "l" }, 150, span)).toBe(150);
+        expect(placeLeft({ l: 120, w: 60, aw: 400, al: "l" }, 250, span)).toBe(100);
+        expect(movableWidth({ l: 120, w: 60, aw: 400 }, span)).toBe(200);
+    });
+
+    it("widens the span up to the margins, a containing shape or a neighbour on the same line", () => {
+        const page = { width: 1000, height: 1000 };
+        const box = { x: 400, y: 100, width: 200, height: 50 };
+        expect(widenSpan(box, page, [])).toEqual({ lo: 50, hi: 950 });
+        // Button behind the label.
+        expect(widenSpan(box, page, [{ x: 350, y: 80, width: 300, height: 90 }])).toEqual({ lo: 354, hi: 646 });
+        // Image to the right on the same band; a shape below is ignored.
+        const side = { x: 700, y: 50, width: 250, height: 200 };
+        const below = { x: 0, y: 400, width: 1000, height: 100 };
+        expect(widenSpan(box, page, [side, below])).toEqual({ lo: 50, hi: 696 });
+        // Never narrower than the box itself, even with neighbours touching it.
+        const touching = [
+            { x: 600, y: 100, width: 50, height: 50 },
+            { x: 0, y: 0, width: 400, height: 1000 }
+        ];
+        expect(widenSpan(box, page, touching)).toEqual({ lo: 400, hi: 600 });
     });
 });
