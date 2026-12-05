@@ -65,7 +65,8 @@
     gap: 8px;
     padding: 12px var(--app-pad);
     border-top: 1px solid var(--app-border);
-    background-color: inherit;
+    /* Opaque so scrolled content never shows through the sticky footer. */
+    background-color: var(--spectrum-background-layer-1-color, var(--spectrum-gray-50, #fff));
 }
 .shell > .banner {
     margin: 12px var(--app-pad) 0;

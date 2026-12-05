@@ -57,7 +57,7 @@ html[data-theme="dark"] .app-theme {
     color: var(--ff-ink);
 }
 .app-theme .shell__footer {
-    background-color: inherit;
+    background-color: #ffffff;
 }
 html[data-theme="dark"] .app-theme .shell__footer {
     background-color: var(--ff-navy);
