@@ -1,6 +1,6 @@
 {
     "name": "flowforge-add-on",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "private": true,
     "description": "FlowForge: plan and build campaign variants from a prompt (add-on for Adobe Express).",
     "scripts": {
