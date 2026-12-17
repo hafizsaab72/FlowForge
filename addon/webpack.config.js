@@ -3,6 +3,7 @@ const path = require("path");
 const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
+const TerserPlugin = require("terser-webpack-plugin");
 
 const isEnvProduction = process.env.NODE_ENV === "production";
 
@@ -59,6 +60,12 @@ module.exports = {
         path: path.resolve(__dirname, "dist"),
         module: true,
         filename: "[name].js"
+    },
+    optimization: {
+        // The document sandbox (code.js) ships unminified so Adobe's Large Document Support checker can
+        // parse it and see that every page is reached through visitPages / the active page. Only the
+        // panel UI bundle is minified.
+        minimizer: [new TerserPlugin({ exclude: /^code\.js$/ })]
     },
     externalsType: "module",
     externalsPresets: { web: true },

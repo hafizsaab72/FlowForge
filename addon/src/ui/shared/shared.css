@@ -14,6 +14,21 @@
     --app-border: var(--spectrum-gray-300, #d5d5d5);
     --app-surface: var(--spectrum-gray-100, #f3f3f3);
     --app-radius: 8px;
+    /* Panel text can't be selected, so it can't be copied onto the canvas (see lib/noCopy.ts). */
+    -webkit-user-select: none;
+    user-select: none;
+}
+/* Fields stay selectable so people can edit and copy their own text. */
+.app-theme input,
+.app-theme textarea,
+.app-theme [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+}
+.app-theme img,
+.app-theme svg,
+.app-theme a {
+    -webkit-user-drag: none;
 }
 
 /* Shell: designed for the 320px Adobe Express panel; never scrolls horizontally. */
@@ -193,6 +208,7 @@
 }
 .job__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;

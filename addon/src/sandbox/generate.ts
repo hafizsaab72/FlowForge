@@ -221,8 +221,9 @@ function measurerFor(
 
 // ---------------------------------------------------------------- generation ----
 
+// Each step receives the page it works on as an explicit ActivePageNode argument (never read from ctx),
+// so the page a node comes from is always the one active inside the visitPages callback.
 interface Ctx {
-    page: ActivePageNode;
     artboard: ArtboardNode;
     /** master node id -> clone node */
     map: Map<string, Node>;
@@ -289,12 +290,12 @@ function runLocalize(ctx: Ctx, step: Extract<ExecStep, { type: "localize_copy" }
     return { type: step.type, status: skipped ? "warning" : "ok", detail };
 }
 
-function runTheme(ctx: Ctx, step: Extract<ExecStep, { type: "apply_brand_theme" }>): StepReport {
+function runTheme(page: ActivePageNode, ctx: Ctx, step: Extract<ExecStep, { type: "apply_brand_theme" }>): StepReport {
     const map = tokenMap(step.tokens);
     const locked = new Set(step.lockedNodeIds.map(id => ctx.map.get(id)?.id).filter(Boolean) as string[]);
     let changed = 0;
     let failed = 0;
-    for (const artboard of ctx.page.artboards) {
+    for (const artboard of page.artboards) {
         const hex = solidFillHex(artboard);
         const to = hex && mapColor(hex, map);
         if (to) {
@@ -302,7 +303,7 @@ function runTheme(ctx: Ctx, step: Extract<ExecStep, { type: "apply_brand_theme" 
             changed++;
         }
     }
-    for (const entry of walkPage(ctx.page)) {
+    for (const entry of walkPage(page)) {
         const node = entry.node;
         if (node.locked || locked.has(node.id) || locked.has(entry.top.id)) continue;
         try {
@@ -345,8 +346,7 @@ function runTheme(ctx: Ctx, step: Extract<ExecStep, { type: "apply_brand_theme" 
     return { type: step.type, status: failed ? "warning" : "ok", detail: `${changed} colour${changed === 1 ? "" : "s"} changed.` };
 }
 
-function runAdapt(ctx: Ctx, step: Extract<ExecStep, { type: "adapt_canvas" }>): StepReport {
-    const { page } = ctx;
+function runAdapt(page: ActivePageNode, ctx: Ctx, step: Extract<ExecStep, { type: "adapt_canvas" }>): StepReport {
     const from = { width: page.width, height: page.height };
     if (from.width === step.width && from.height === step.height) {
         return { type: step.type, status: "ok", detail: "Already this size." };
@@ -408,8 +408,8 @@ function isPointWidthChanged(node: TextNode, artboard: ArtboardNode, box: Rect):
     return Math.abs(boundsOn(node, artboard).width - box.width) > 0.5;
 }
 
-function runFit(ctx: Ctx, step: Extract<ExecStep, { type: "fit_text" }>): StepReport {
-    const { page, artboard } = ctx;
+function runFit(page: ActivePageNode, ctx: Ctx, step: Extract<ExecStep, { type: "fit_text" }>): StepReport {
+    const { artboard } = ctx;
     const order = (role: Role) => {
         const i = step.priority.indexOf(role);
         return i === -1 ? 99 : i;
@@ -486,6 +486,8 @@ function build(master: ActivePageNode, req: GenerateRequest): GenerateResult {
     const masterTexts = readTexts(master, masterEntries);
     let page: ActivePageNode;
     try {
+        // master is the page visitPages made active. Per the SDK, the clone returned by cloneInPlace()
+        // starts out active too, and it is only used synchronously inside this same callback.
         page = master.cloneInPlace();
     } catch (error) {
         return {
@@ -513,7 +515,6 @@ function build(master: ActivePageNode, req: GenerateRequest): GenerateResult {
     const cloneEntries = walkPage(page);
     const artboard = page.artboards.first as ArtboardNode;
     const ctx: Ctx = {
-        page,
         artboard,
         map: new Map(),
         boxes: new Map(),
@@ -547,9 +548,9 @@ function build(master: ActivePageNode, req: GenerateRequest): GenerateResult {
     for (const step of req.steps) {
         try {
             if (step.type === "localize_copy") steps.push(runLocalize(ctx, step));
-            else if (step.type === "apply_brand_theme") steps.push(runTheme(ctx, step));
-            else if (step.type === "adapt_canvas") steps.push(runAdapt(ctx, step));
-            else if (step.type === "fit_text") steps.push(runFit(ctx, step));
+            else if (step.type === "apply_brand_theme") steps.push(runTheme(page, ctx, step));
+            else if (step.type === "adapt_canvas") steps.push(runAdapt(page, ctx, step));
+            else if (step.type === "fit_text") steps.push(runFit(page, ctx, step));
             else if (step.type === "create_outputs") {
                 page.name = step.name;
                 steps.push({ type: step.type, status: "ok", detail: `Named "${step.name}".` });

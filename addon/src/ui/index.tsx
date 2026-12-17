@@ -5,7 +5,11 @@ import type { DocumentSandboxApi } from "../models/DocumentSandboxApi";
 import App from "./components/App";
 import { setUserIdProvider } from "./lib/api";
 import { getUserId } from "./lib/identity";
+import { installCopyGuard } from "./lib/noCopy";
 import { AddOnProvider } from "./lib/sdk";
+
+// Panel text and images must not be copied or dragged onto the canvas.
+installCopyGuard();
 
 addOnUISdk.ready.then(async () => {
     const { runtime } = addOnUISdk.instance;

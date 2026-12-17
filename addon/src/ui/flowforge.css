@@ -577,7 +577,7 @@ html[data-theme="dark"] .ff-count {
     flex-wrap: wrap;
 }
 .ff-footer-row > * {
-    flex: 1;
+    flex: 1 1 auto;
 }
 .ff-save {
     display: flex;
@@ -717,6 +717,14 @@ html[data-theme="dark"] .ff-badge--complete {
     gap: 4px;
     align-items: center;
 }
+/* The term field takes the spare width; the Remove button keeps its full label. */
+.ff-term__head .ff-input {
+    flex: 1 1 auto;
+    width: auto;
+}
+.ff-term__head sp-action-button {
+    flex: none;
+}
 .ff-term__grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -752,4 +760,11 @@ html[data-theme="dark"] .ff-badge--complete {
 .ff-field__row .ff-field__hint {
     flex: 1;
     min-width: 0;
+}
+
+/* Buttons never shrink below their label in the 320px panel (no "Re..." truncation); rows wrap instead. */
+.app-theme sp-button,
+.app-theme sp-action-button {
+    flex-shrink: 0;
+    max-width: 100%;
 }

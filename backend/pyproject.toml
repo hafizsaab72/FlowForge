@@ -1,7 +1,7 @@
 [project]
 name = "addon-backend"
 version = "0.1.0"
-description = "FastAPI backend for an Adobe Express add-on."
+description = "FastAPI backend for the FlowForge add-on for Adobe Express."
 requires-python = ">=3.12"
 
 [tool.ruff]
