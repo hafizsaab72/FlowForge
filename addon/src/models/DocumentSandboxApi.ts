@@ -112,7 +112,10 @@ export interface ApplyTextRequest {
 
 export interface ApplyTextResult {
     ok: boolean;
+    /** False when the text is on the page but had to be smaller than the chosen minimum. */
     fits: boolean;
+    /** Final size as a percentage of the design's size. */
+    fontPct?: number;
     reason?: string;
 }
 
@@ -122,7 +125,7 @@ export interface DocumentSandboxApi {
     /** fonts.fromPostscriptName + availableForEditing for each name. */
     checkFonts(postscriptNames: string[]): Promise<{ postscriptName: string; available: boolean }[]>;
     listPages(): Promise<PageInfo[]>;
-    /** Clones the master and runs the steps on the clone in one synchronous block. The master is never modified. */
+    /** Clones the master, then runs the steps on the clone in a second page visit. The master is never modified. */
     generateOutput(request: GenerateRequest): Promise<GenerateResult>;
     /** Applies approved shorter text to a text node on a generated page and re-checks the fit. */
     applyText(request: ApplyTextRequest): Promise<ApplyTextResult>;

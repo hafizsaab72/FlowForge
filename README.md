@@ -17,7 +17,7 @@ FlowForge is an add-on for Adobe Express that turns one approved design into a s
 | Pipeline editor | Ordered step cards with inline parameters. **Move up** / **Move down** are enabled only where dependencies allow, and Fit text and Create outputs show **Fixed position**. Steps can be added or removed. The Preview card shows formats, languages, a sample translated headline and the page count. **Save pipeline** stores a new version per name, per user. **Saved pipelines** → **Open** loads one. | `PlanScreen`, `StepEditors.tsx`, `models/pipeline.ts` |
 | Preflight | Checks plan validity and required settings, the page cap, supported elements, fonts available for editing (`fonts.fromPostscriptName` + `availableForEditing`, `hasUnavailableFonts`), protected terms and the glossary, and palette colours found on the master. **Run** stays disabled while any check fails. | `PreflightScreen.tsx#buildChecks`, `sandbox/code.ts#checkFonts` |
 | Execution runtime | `POST /v1/runs` stores an immutable snapshot of the approved plan (with its sha256) and one ledger row per output, with idempotency key `run_id:output_key`. Outputs run one at a time, with progress and Cancel: claim → translate (cached per language, with glossary and protected strings enforced by token masking) → one sandbox call that clones the master (`ActivePageNode.cloneInPlace()`), localizes with style preservation, maps palette tokens (skipping locked elements), sets the page size and re-lays out the content (cookbook `adaptPage`), fits text, renames the page and tags it → shorter-text suggestions for overflow → result reported to the ledger. | `lib/runner.ts`, `sandbox/generate.ts`, `backend/app/flowforge/ledger.py` |
-| Fit strategy | Applied in order: reflow, adjust box (bounded by page margins, neighbours and any shape behind the text), shrink to `min_font_pct`, offer a shorter AI translation (applied only on **Use shorter text**), otherwise **Needs review**. A false success is never reported. | `models/logic.ts#runFitLadder`, `#growBox` |
+| Fit strategy | Applied in order: use the free space around the text (other text and shapes are obstacles), keep the design's line count with a slightly smaller size, wrap, shrink to `min_font_pct`. Below that the text shrinks further instead of overlapping, the page is marked **Needs review**, and a shorter AI translation is offered (applied only on **Use shorter text**). | `models/layout.ts#fitText`, `#freeRegions` |
 | Run summary | Each output is marked Complete, Partial, Failed or Needs review, with reasons. Click an output to go to its page. **Retry failed** is safe: the ledger claim plus the page's own idempotency tag prevent duplicates. **History** lists past runs. | `RunScreen.tsx`, `HistoryScreen.tsx` |
 | Glossaries and palettes | Full create, read, update and delete in the backend and UI. A glossary is terms with per-language translations plus a **Never translate** list. A palette is a named set of "Color in master → Use instead" pairs. **Delete my saved data** removes everything stored for the user. | `SettingsScreen.tsx`, `backend/app/routers/{glossaries,palettes,me}.py` |
 
@@ -33,7 +33,7 @@ Adobe Express
  │         ▼                                      │ typed proxy (models/DocumentSandboxApi.ts)
  └─ Document sandbox (addon/src/sandbox)          │
       doc.ts       read master: text + roles, colours, unsupported elements (stable APIs only)
-      generate.ts  visitPages([master]) → cloneInPlace → localize · theme · adapt · fit · rename
+      generate.ts  visitPages([master]) → cloneInPlace; visitPages([copy]) → adapt · localize · theme · fit · rename
                    (one synchronous block per output, no node refs across awaits)
 
 Backend (backend/, FastAPI, Python 3.12)
@@ -61,9 +61,9 @@ scripts/   check-package.mjs, check-wording.mjs
 | Gate | Result | How |
 | --- | --- | --- |
 | 1. Access to the text and geometry the MVP needs | Met, with reduced scope | Text through `fullContent.text` and `characterStyleRanges`, deduplicated per text model. Geometry through `boundsInNode(artboard)`. The tree walk uses the stable `allChildren`; `allDescendants`/`allTextContent` are experimental and not used. Roles are inferred from font size, position, shapes behind the text and wording. Text on a path and circular text (read-only layouts) are left unchanged and flagged. |
-| 2. Output pages at target sizes, with content carried across | Met | `ActivePageNode.cloneInPlace()` inside `visitPages([master])` copies the whole page. The master is only read, never changed (no node-level clone on the master). Then `page.width/height`, and a re-layout with `Node.resize` (cover for full-bleed backgrounds, uniform contain-scale otherwise) plus `setPositionInParent`. Groups with masks, grid layouts and unknown nodes are moved but not resized, and flagged. |
+| 2. Output pages at target sizes, with content carried across | Met | `ActivePageNode.cloneInPlace()` inside `visitPages([master])` copies the whole page. The master is only read, never changed (no node-level clone on the master). Then, in a second visit to the copy, `page.width/height` and a re-layout with `Node.resize` (cover for full-bleed backgrounds, one uniform scale otherwise). |
 | 3. Panel and sandbox coordinate a multi-step run without blocking or corrupting the document | Met (design); needs a check in Adobe Express | Network work (translation) happens in the panel. Each output is one sandbox call, with all awaits before any node is touched and all edits in one synchronous `visitPages` callback. Outputs are tagged in page `addOnData` and recorded in the backend ledger, so retries never duplicate. Cancel takes effect between pages, and the message says exactly what was created. |
-| 4. Text replacement, style preservation and layout checks | Met with stated limits | `replaceText` with two arguments for single-style text, and proportional style-run remapping plus paragraph style re-application for multi-style text. Protected strings are checked after translation. The fit ladder measures real bounds after each change. Two limits: the SDK does not say whether bounds update in the same tick after a style change, and linked text frames cannot be measured. Both are marked Needs review, never Complete. |
+| 4. Text replacement, style preservation and layout checks | Met with stated limits | `replaceText` with two arguments for single-style text, and proportional style-run remapping plus paragraph style re-application for multi-style text. Protected strings are checked after translation. Fitting measures real bounds after each change. One limit: linked text frames cannot be measured, so they are marked Needs review, never Complete. |
 
 Reduced scope, all listed in [LIMITATIONS.md](LIMITATIONS.md):
 - Latin-script languages only.
@@ -106,7 +106,7 @@ With `LLM_PROVIDER=mock`, the whole flow works offline from any AI provider:
 
 `npm run harness` builds the panel with a mocked Adobe Express SDK and a realistic in-memory document (`addon/harness/fakeSandbox.ts`). It serves it at http://localhost:5250, framed at the 320 px panel width.
 - The fake document holds the sample master from `sample-prompts.md`.
-- It uses the same pure logic as the real sandbox: adapt plan, fit ladder, colour mapping, role inference.
+- It uses the same pure logic as the real sandbox: adapt plan, text fitting, colour mapping, role inference.
 - A strip to the right draws every page, so you can see that the master stays unchanged and that outputs are added after it.
 
 URL options:

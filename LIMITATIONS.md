@@ -18,9 +18,8 @@ What FlowForge 1.0 does not do, or does differently from the original product de
   - text boxes (auto width and auto height)
   - rectangles, ellipses, paths and prepackaged shapes
   - images in media containers
-  - simple groups
-- **Copied unchanged and flagged:** these are moved with the layout but not resized, translated or fitted, and preflight lists them.
-  - **Groups with masks, and grid layouts.** Resizing them changes their crop in ways the API does not let us predict.
+  - groups, masked groups and grid layouts (resized as one element)
+- **Copied unchanged and flagged:** these are not translated or fitted, and preflight lists them.
   - **Text on a path and circular text** (magicFit / circular layouts). These layouts are read-only in the API.
   - **Unknown node types.**
   - **Deeply nested groups**, which may need a manual fix.
@@ -39,11 +38,11 @@ What FlowForge 1.0 does not do, or does differently from the original product de
 ## Layout and fit
 
 - **Custom sizes are limited to 100 to 8000 px per side, with an aspect ratio up to 8:1.** Adobe Express does not publish its page size limits (`MIN_PAGE_DIMENSION`/`MAX_PAGE_DIMENSION` are undocumented), so these bounds are not verified against it. If Adobe Express refuses a size, that output is marked Partial with the reason.
-- **Re-layout is rule-based.** Full-bleed backgrounds cover the new canvas, and the rest scales uniformly and keeps its relative position. There is no general constraint solver: complex overlapping compositions may need manual adjustment.
-- **The fit check is approximate.**
-  - It uses each text box's bounds after the edit (`boundsInNode`) against the box the master gave it, scaled to the new format.
-  - The SDK does not document whether text bounds update within the same synchronous call after a style change. This has not been verified in Adobe Express.
-  - When a box still overflows, the output is marked *Needs review*. It is never reported as complete.
+- **Re-layout is rule-based.** Full-bleed backgrounds cover the new canvas. Everything else keeps its composition: one uniform scale for the whole design, centred, with edge artwork kept on its edge. There is no general constraint solver, so a wide format made from a tall master has empty space at the sides.
+- **How text is fitted.**
+  - A new page is built in its own `visitPages` call. Right after `cloneInPlace()` Adobe Express measures the copy's text at 72 ppi, so on print pages every text box would look too small (verified in Adobe Express on an A4 page at 300 ppi).
+  - Text may use the free space around it, but never the space of other text or shapes. One-line text and two-line titles first try a slightly smaller size (down to 75%), then more lines, then shrinking to your minimum.
+  - If that is not enough, text goes below the minimum instead of overlapping, and the output is marked *Needs review*.
 - **"Minimum text size" is relative to the size after format adaptation.** It is not relative to the master's original size.
 - **Shorter-text suggestions are shown only in the current run summary.**
   - They are not stored on the server, because that would mean storing page text.

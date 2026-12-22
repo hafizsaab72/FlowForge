@@ -28,6 +28,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run package
+        env:
+          BACKEND_URL: https://backend.example.com
       - run: node ../scripts/check-package.mjs
       - run: node ../scripts/check-wording.mjs
       - run: npm run harness:build

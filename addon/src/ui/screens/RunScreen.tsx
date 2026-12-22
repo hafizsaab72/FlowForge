@@ -137,18 +137,15 @@ export function RunScreen() {
                 setNotice({ kind: "error", text: res.reason ?? "The shorter text could not be applied." });
                 return;
             }
-            // Drop one overflow reason for this role; the output is complete only when nothing else needs review.
-            const roleWord = suggestion.role;
-            let removed = false;
-            const reasons: Reason[] = res.fits
-                ? output.reasons.filter(r => {
-                      if (!removed && r.code === "text_overflow" && r.message.toLowerCase().startsWith(roleLabelStart(roleWord))) {
-                          removed = true;
-                          return false;
-                      }
-                      return true;
-                  })
-                : output.reasons;
+            // Update this role's size note: gone when the shorter text fits at a good size, otherwise the new size.
+            const start = roleLabelStart(suggestion.role);
+            let handled = false;
+            const reasons: Reason[] = output.reasons.flatMap(r => {
+                if (handled || r.code !== "text_overflow" || !r.message.toLowerCase().startsWith(start)) return [r];
+                handled = true;
+                if (res.fits) return [];
+                return [{ ...r, message: r.message.replace(/\d+%/, `${res.fontPct ?? 100}%`) }];
+            });
             const status = output.status === "needs_review" && res.fits && !reasons.length ? "complete" : output.status;
             const reported = await flowforge.runs
                 .result(run.run_id, output.output_key, {
@@ -160,8 +157,14 @@ export function RunScreen() {
                     steps: output.steps
                 })
                 .catch(() => null);
-            update({ state: res.fits ? "applied" : "failed" }, { reasons, status: reported?.output.status ?? status });
-            if (!res.fits) setNotice({ kind: "info", text: "The shorter text still does not fit, so this page stays marked Needs review." });
+            // The text is on the page either way, so it counts as applied even when it had to stay small.
+            update({ state: "applied" }, { reasons, status: reported?.output.status ?? status });
+            setNotice({
+                kind: "info",
+                text: res.fits
+                    ? `Shorter text applied to "${output.page_name || output.name}".`
+                    : `Shorter text applied to "${output.page_name || output.name}" at ${res.fontPct ?? "a reduced"}${res.fontPct ? "%" : ""} size. Check that it's easy to read.`
+            });
         } catch (error) {
             update({ state: "failed" });
             setNotice({ kind: "error", text: errorMessage(error) });
@@ -231,7 +234,14 @@ export function RunScreen() {
                         </button>
                         <div className="ff-dim">
                             {localeName(o.locale)} · {o.format ? `${o.format.name} ${o.format.width} x ${o.format.height}` : "same size"}
-                            {o.page_id ? " · Go to page" : ""}
+                            {o.page_id ? (
+                                <>
+                                    {" · "}
+                                    <button type="button" className="ff-textlink" onClick={() => goTo(o)} aria-label={`Go to page ${o.page_name || o.name}`}>
+                                        Go to page
+                                    </button>
+                                </>
+                            ) : null}
                         </div>
                         {o.reasons.length ? (
                             <ul className="ff-reasons">

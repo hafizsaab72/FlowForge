@@ -393,7 +393,7 @@ export function FitEditor({ step, onChange }: EditorProps<Extract<Step, { type: 
                         </li>
                     ))}
                 </ol>
-                <span className="ff-field__hint">Text that does not fit is reflowed, then its box grows, then it shrinks to the minimum.</span>
+                <span className="ff-field__hint">Longer text uses the free space around it, then wraps, then shrinks to the minimum.</span>
             </div>
         </div>
     );

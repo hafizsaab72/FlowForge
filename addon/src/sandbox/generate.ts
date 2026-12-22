@@ -1,8 +1,12 @@
-// Output generation: clone the master with ActivePageNode.cloneInPlace() and run the steps on the clone.
-// LDS rules: every await happens before any node is read; all node work runs synchronously inside one
-// visitPages callback, so no node reference crosses an await. The master page is only read, never changed.
+// Output generation, in two page visits:
+//   1. visit the master: read it and clone it with ActivePageNode.cloneInPlace();
+//   2. visit the clone: resize, translate, recolour and fit it.
+// The second visit matters. Right after cloneInPlace() Adobe Express reports the clone's text at 72 ppi,
+// whatever the page's real resolution, so on a print page (A4 at 300 ppi) every text box measures 0.24x its
+// real size. Once the clone is visited on its own, its measurements are correct.
+// LDS rules: only plain data crosses an await, never a node. The master page is only read, never changed.
 import { constants, editor, viewport } from "express-document-sdk";
-import type { ActivePageNode, ArtboardNode, CharacterStylesRange, Node, PageNode, TextNode } from "express-document-sdk";
+import type { ActivePageNode, ArtboardNode, CharacterStylesRange, Node, PageNode, StandaloneTextNode, TextNode, VisualNode } from "express-document-sdk";
 import type {
     ApplyTextRequest,
     ApplyTextResult,
@@ -12,32 +16,24 @@ import type {
     Overflow
 } from "../models/DocumentSandboxApi";
 import {
-    clampOffset,
-    estimateMaxChars,
-    estimateLines,
-    growBox,
     hexToRgb,
-    insideRect,
     mapColor,
     missingProtected,
     paragraphRanges,
-    placeLeft,
-    planAdapt,
     remapRunLengths,
     rgbToHex,
-    runFitLadder,
     tokenMap,
-    transformRect,
-    widenSpan,
-    type FitMeasurer,
     type Rect
 } from "../models/logic";
+import { estimateMaxChars, fitText, placeText, planAdapt, type Align, type FitNode, type FitResult, type Obstacle } from "../models/layout";
 import { MAX_PAGES, ROLES, type Reason, type Role, type StepReport } from "../models/pipeline";
-import { boundsOn, findPage, isFillable, isMoveOnly, isText, layoutKind, readTexts, solidFillHex, T, walkPage } from "./doc";
+import { boundsOn, findPage, isFillable, isText, layoutKind, readTexts, solidFillHex, T, walkPage, type WalkEntry } from "./doc";
 
 const OUT_KEY = "ff:out";
 const RUN_KEY = "ff:run";
 const FIT_KEY = "ff:fit";
+/** Marks a copy that is still being built. */
+const WIP_KEY = "ff:wip";
 
 const roleLabel = (role: Role) => ROLES.find(r => r.id === role)?.label ?? "Text";
 
@@ -46,48 +42,47 @@ function errorText(error: unknown): string {
     return message.replace(/\s+/g, " ").trim().slice(0, 200) || "Unexpected error";
 }
 
-/** Alignment code used by placeLeft: l | c | r. TextAlignment: left 1, right 2, center 3, justifyLeft 4. */
-function alignOf(node: TextNode): "l" | "c" | "r" {
+function alignOf(node: TextNode): Align {
     const align = node.textAlignment;
     if (align === constants.TextAlignment.left || align === constants.TextAlignment.justifyLeft) return "l";
     if (align === constants.TextAlignment.right) return "r";
     return "c";
 }
 
-/** Non-text elements on the artboard that text should not grow into (full-page backgrounds excluded). */
-function obstaclesOn(artboard: ArtboardNode): Rect[] {
-    return artboard.children
-        .toArray()
-        .filter(n => !isText(n))
-        .map(n => boundsOn(n, artboard))
-        .filter(b => !(b.width >= artboard.width * 0.95 && b.height >= artboard.height * 0.95));
+/** Moves a node by an offset given in artboard units, also when it sits inside (rotated) groups. */
+function moveBy(node: Node, artboard: ArtboardNode, dx: number, dy: number): void {
+    if (Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) return;
+    const parent = node.parent as VisualNode | undefined;
+    let x = dx;
+    let y = dy;
+    if (parent && parent.id !== artboard.id) {
+        const from = artboard.localPointInNode({ x: 0, y: 0 }, parent);
+        const to = artboard.localPointInNode({ x: dx, y: dy }, parent);
+        x = to.x - from.x;
+        y = to.y - from.y;
+    }
+    node.translation = { x: node.translation.x + x, y: node.translation.y + y };
 }
 
-/** Point text (auto width) placed directly on an artboard: the only text that is moved sideways. */
-function movableArtboard(node: TextNode): ArtboardNode | null {
-    const parent = node.parent;
-    if (!parent || parent.type !== T.artboard) return null;
-    if (!node.isStandaloneText() || layoutKind(node) !== "autoWidth") return null;
-    return parent as ArtboardNode;
+/** True when the node or a group around it is turned: its bounds then don't follow the lines of text. */
+function isRotated(node: Node, artboard: ArtboardNode): boolean {
+    let current: { id: string; rotation?: number; parent?: unknown } | undefined = node;
+    while (current && current.id !== artboard.id) {
+        const turn = Math.abs(((current.rotation ?? 0) % 360) + 360) % 360;
+        if (turn > 1 && turn < 359) return true;
+        current = current.parent as typeof current;
+    }
+    return false;
 }
 
-/**
- * After the text of point text changes, Adobe Express keeps the box's left edge, so longer text grows to
- * the right (and off the page). Slide it so it keeps the designer's anchor (centred-looking titles stay
- * centred, right-aligned text keeps its right edge) and stays inside the 5% side margins and clear of
- * neighbours on the same line. `box` is the original box in artboard coordinates.
- */
-export function placePointText(node: TextNode, box: Rect | undefined): void {
-    if (!box) return;
-    const artboard = movableArtboard(node);
-    if (!artboard) return;
-    const b = boundsOn(node, artboard);
-    const span = widenSpan(box, { width: artboard.width, height: artboard.height }, obstaclesOn(artboard));
-    const left = placeLeft({ l: box.x, w: box.width, aw: artboard.width, al: alignOf(node) }, b.width, span);
-    const dx = left - b.x;
-    if (Math.abs(dx) < 0.5) return;
-    const t = node.translation;
-    node.translation = { x: t.x + dx, y: t.y };
+const PLAIN_RECTANGLES = new Set<string>([T.rectangle, T.mediaContainer, T.imageRectangle, T.unknownMediaRectangle]);
+
+/** Everything on the page that text must stay clear of, apart from full-page backgrounds and text itself. */
+function shapesOn(entries: WalkEntry[], page: { width: number; height: number }): Obstacle[] {
+    return entries
+        .filter(e => !isText(e.node) && e.node.type !== T.group)
+        .map(e => ({ ...boundsOn(e.node, e.artboard), soft: !PLAIN_RECTANGLES.has(e.node.type) }))
+        .filter(b => b.width > 0 && b.height > 0 && !(b.width >= page.width * 0.95 && b.height >= page.height * 0.95));
 }
 
 // ---------------------------------------------------------------- text replacement ----
@@ -127,96 +122,79 @@ export function replaceKeepingStyles(node: TextNode, newText: string): void {
 
 // ---------------------------------------------------------------- fitting ----
 
-interface FitState {
+const LINE_BREAK = /[\n\r\u000b\u2028\u2029]/;
+
+/** Implements FitNode for a real, standalone text node. `base` = font sizes at full size, one per style run. */
+function fitNodeFor(node: StandaloneTextNode, artboard: ArtboardNode, base: number[], rotated: boolean): FitNode {
+    const setScale = (scale: number) => {
+        const model = node.fullContent;
+        let start = 0;
+        // Copy the ranges first: applying styles while reading them would shift the runs.
+        [...model.characterStyleRanges].forEach((run, i) => {
+            const size = base[Math.min(i, base.length - 1)] ?? run.fontSize;
+            model.applyCharacterStyles({ fontSize: Math.max(1, size * scale) }, { start, length: run.length });
+            start += run.length;
+        });
+    };
+    // Layout widths are in the node's own units; groups may carry a scale of their own.
+    const ratio = () => {
+        const own = node.boundsLocal.width;
+        return own > 0 && !rotated ? boundsOn(node, artboard).width / own : 1;
+    };
+    const setWidth = (width: number | null) => {
+        const kind = layoutKind(node);
+        if (width === null) {
+            if (kind !== "autoWidth") node.layout = { type: constants.TextLayout.autoWidth };
+        } else node.layout = { type: constants.TextLayout.autoHeight, width: width / ratio() };
+    };
+    const text = node.fullContent.text;
+    let natural = { width: 0, height: 0, lines: 1, longestWord: 0 };
+    if (!rotated) {
+        const lines = text.split(LINE_BREAK);
+        const longestLine = Math.max(1, ...lines.map(l => l.length));
+        const longestWord = Math.max(0, ...text.split(/[\s\u200b]+/).map(w => w.length));
+        setWidth(null);
+        setScale(1);
+        const b = boundsOn(node, artboard);
+        // 8% allowance: letters differ in width, and a word must never be split across lines.
+        natural = { width: b.width, height: b.height, lines: lines.length, longestWord: (b.width * longestWord * 1.08) / longestLine };
+    }
+    return {
+        natural,
+        layout(width, scale) {
+            if (width !== "keep") setWidth(width);
+            setScale(scale);
+            const b = boundsOn(node, artboard);
+            return { width: b.width, height: b.height };
+        },
+        moveTo(x, y) {
+            const b = boundsOn(node, artboard);
+            moveBy(node, artboard, x - b.x, y - b.y);
+        }
+    };
+}
+
+interface FitRecord {
+    /** The original text's box on this page. */
     box: Rect;
-    orig: Rect;
     base: number[];
     min: number;
     maxLines: number | null;
+    pointText: boolean;
+    title?: boolean;
 }
 
-function maxFont(node: TextNode): number {
-    return Math.max(1, ...node.fullContent.characterStyleRanges.map(r => r.fontSize));
-}
-
-/** Implements the FitMeasurer for a real text node. */
-function measurerFor(
-    node: TextNode,
-    artboard: ArtboardNode,
-    state: FitState,
-    obstacles: Rect[]
-): FitMeasurer & { reanchor(): void } {
+/** Fits one text box; returns the result and applies it. */
+function fitOne(node: StandaloneTextNode, artboard: ArtboardNode, record: FitRecord, obstacles: Obstacle[]): FitResult {
+    const rotated = isRotated(node, artboard);
     const page = { width: artboard.width, height: artboard.height };
-    const topLevel = node.parent?.id === artboard.id;
-    const isPoint = () => node.isStandaloneText() && layoutKind(node) === "autoWidth";
-    // The widest line point text may use when it can be moved sideways (5% side margins, neighbours).
-    const lineSpan = topLevel ? widenSpan(state.orig, page, obstacles) : null;
-    const reanchor = () => {
-        if (!topLevel) return;
-        const bl = node.boundsLocal;
-        const b = boundsOn(node, artboard);
-        const box = state.box;
-        // Keep the designer's anchor relative to the original box (a left-aligned title that looks
-        // centred stays centred), inside the current allowed box.
-        const x = placeLeft(
-            { l: state.orig.x, w: state.orig.width, aw: page.width, al: alignOf(node) },
-            b.width,
-            { lo: box.x, hi: box.x + box.width }
-        );
-        // Centre vertically in the original box; when taller, grow downward from its top.
-        const grows = b.height > state.orig.height + 0.5;
-        const y = grows ? state.orig.y : state.orig.y + state.orig.height / 2;
-        const localY = grows ? bl.y : bl.y + bl.height / 2;
-        node.setPositionInParent({ x, y }, { x: bl.x, y: localY });
-    };
-    return {
-        reanchor,
-        fits() {
-            const b = boundsOn(node, artboard);
-            const tolerance = Math.max(2, state.box.width * 0.01);
-            if (!insideRect(b, state.box, tolerance)) return false;
-            if (!insideRect(b, { x: 0, y: 0, ...page }, 1)) return false;
-            if (state.maxLines && estimateLines(b.height, maxFont(node)) > state.maxLines) return false;
-            return true;
-        },
-        reflow() {
-            if (!node.isStandaloneText() || layoutKind(node) !== "autoWidth") return false;
-            const b = boundsOn(node, artboard);
-            if (!/\s/.test(node.fullContent.text.trim()) || b.width <= state.box.width) return false;
-            // Point text that can move sideways keeps one line when that line fits the widened span
-            // (adjustBox gives it that room) instead of wrapping into the original width.
-            if (lineSpan && b.width <= lineSpan.hi - lineSpan.lo + 0.5) return false;
-            node.layout = { type: constants.TextLayout.autoHeight, width: state.box.width };
-            reanchor();
-            return true;
-        },
-        adjustBox() {
-            let grown = growBox(state.box, page, obstacles);
-            if (lineSpan && isPoint()) {
-                // Point text: use the whole line inside the side margins before anything is shrunk.
-                const lo = Math.min(lineSpan.lo, state.box.x);
-                const hi = Math.max(lineSpan.hi, state.box.x + state.box.width);
-                grown = { ...grown, x: lo, width: hi - lo };
-            }
-            if (grown.width <= state.box.width + 0.5 && grown.height <= state.box.height + 0.5) return false;
-            state.box = grown;
-            if (node.isStandaloneText() && layoutKind(node) === "autoHeight") {
-                node.layout = { type: constants.TextLayout.autoHeight, width: grown.width };
-            }
-            reanchor();
-            return true;
-        },
-        setScale(scale: number) {
-            const model = node.fullContent;
-            let start = 0;
-            model.characterStyleRanges.forEach((run, i) => {
-                const size = state.base[Math.min(i, state.base.length - 1)] ?? run.fontSize;
-                model.applyCharacterStyles({ fontSize: Math.max(1, size * scale) }, { start, length: run.length });
-                start += run.length;
-            });
-            reanchor();
-        }
-    };
+    const align = alignOf(node);
+    const result = fitText(fitNodeFor(node, artboard, record.base, rotated), { ...record, page, obstacles, align, rotated });
+    // A left-aligned title that looked centred on one line should still look centred on two.
+    if (result.wrapped && align === "l" && Math.abs(record.box.x + record.box.width / 2 - page.width / 2) <= page.width * 0.03) {
+        node.textAlignment = constants.TextAlignment.center;
+    }
+    return result;
 }
 
 // ---------------------------------------------------------------- generation ----
@@ -227,10 +205,10 @@ interface Ctx {
     artboard: ArtboardNode;
     /** master node id -> clone node */
     map: Map<string, Node>;
-    /** clone text id -> allowed box (artboard coordinates) */
+    /** clone text id -> box of the original text on this page, after resizing (artboard coordinates) */
     boxes: Map<string, Rect>;
-    /** clone node id -> its top-level ancestor id */
-    topOf: Map<string, string>;
+    /** Text boxes that were a single line by design (point text). */
+    pointText: Set<string>;
     roles: Map<string, Role>;
     masterIdOf: Map<string, string>;
     localized: Set<string>;
@@ -271,7 +249,6 @@ function runLocalize(ctx: Ctx, step: Extract<ExecStep, { type: "localize_copy" }
         const source = model.text;
         try {
             replaceKeepingStyles(node, text);
-            placePointText(node, ctx.boxes.get(node.id));
         } catch (error) {
             // One text box failing must not stop the rest of the page.
             console.error("[FlowForge] translating a text box failed", error);
@@ -346,132 +323,139 @@ function runTheme(page: ActivePageNode, ctx: Ctx, step: Extract<ExecStep, { type
     return { type: step.type, status: failed ? "warning" : "ok", detail: `${changed} colour${changed === 1 ? "" : "s"} changed.` };
 }
 
-function runAdapt(page: ActivePageNode, ctx: Ctx, step: Extract<ExecStep, { type: "adapt_canvas" }>): StepReport {
+/** Scales a top-level element to k times its size and checks the result. Returns false when Express didn't follow. */
+function scaleNode(node: Node, k: number): boolean {
+    const want = node.boundsInParent.width * k;
+    if (!(want > 0) || Math.abs(k - 1) < 1e-3) return true;
+    // Some artwork carries its own scale, so a width in local units can miss: measure, correct, measure.
+    for (let i = 0; i < 3; i++) {
+        const ratio = want / node.boundsInParent.width;
+        if (Math.abs(ratio - 1) < 0.01) return true;
+        node.resize({ width: node.boundsLocal.width * ratio, behavior: constants.ResizeBehavior.proportional, avoidScalingVisualDetailsIfPossible: false });
+    }
+    return Math.abs(node.boundsInParent.width / want - 1) < 0.05;
+}
+
+function runAdapt(page: ActivePageNode, step: Extract<ExecStep, { type: "adapt_canvas" }>, ctx: Ctx): StepReport {
     const from = { width: page.width, height: page.height };
-    if (from.width === step.width && from.height === step.height) {
+    if (Math.abs(from.width - step.width) < 1 && Math.abs(from.height - step.height) < 1) {
         return { type: step.type, status: "ok", detail: "Already this size." };
     }
-    const items = page.artboards.toArray().flatMap(ab =>
-        ab.children.toArray().map(node => ({ node, ab, bounds: node.boundsInParent, moveOnly: isMoveOnly(node) }))
-    );
+    const withText = new Set(walkPage(page).filter(e => isText(e.node)).map(e => e.top.id));
+    const items = ctx.artboard.children.toArray().map(node => ({ node: node as Node, bounds: node.boundsInParent }));
     const targets = planAdapt(
-        items.map(i => ({ id: i.node.id, bounds: i.bounds, moveOnly: i.moveOnly })),
+        items.map(i => ({ id: i.node.id, bounds: i.bounds, hasText: withText.has(i.node.id) })),
         from,
         { width: step.width, height: step.height },
         step.strategy
     );
     page.width = step.width;
     page.height = step.height;
-    const transforms = new Map<string, { oldC: { x: number; y: number }; newC: { x: number; y: number }; k: number }>();
     let failed = 0;
-    items.forEach((item, i) => {
+    items.forEach(({ node }, i) => {
         const target = targets[i];
-        const { node, bounds } = item;
         try {
             if (target.cover) {
                 node.resize({ width: target.cover.width, height: target.cover.height, behavior: constants.ResizeBehavior.cover, avoidScalingVisualDetailsIfPossible: false });
-            } else if (Math.abs(target.scale - 1) > 1e-3) {
-                node.resize({ width: node.boundsLocal.width * target.scale, behavior: constants.ResizeBehavior.proportional, avoidScalingVisualDetailsIfPossible: false });
-            }
-            node.setPositionInParent(target.center, node.centerPointLocal);
-            if (!target.cover) {
-                const { dx, dy } = clampOffset(node.boundsInParent, step.width, step.height);
-                if (dx || dy) node.translation = { x: node.translation.x + dx, y: node.translation.y + dy };
-            }
-            const nb = node.boundsInParent;
-            transforms.set(node.id, {
-                oldC: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
-                newC: { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2 },
-                k: target.cover ? Math.min(step.width / from.width, step.height / from.height) : target.scale
-            });
+            } else if (!scaleNode(node, target.scale)) failed++;
+        } catch (error) {
+            console.error("[FlowForge] resizing an element failed", error);
+            failed++;
+        }
+        try {
+            const b = node.boundsInParent;
+            moveBy(node, ctx.artboard, target.center.x - (b.x + b.width / 2), target.center.y - (b.y + b.height / 2));
         } catch {
             failed++;
         }
     });
-    // Allowed text boxes follow their top-level element.
-    for (const [id, box] of ctx.boxes) {
-        const t = transforms.get(ctx.topOf.get(id) ?? id);
-        if (t) ctx.boxes.set(id, transformRect(box, t.oldC, t.newC, t.k));
-    }
-    const moveOnly = items.filter(i => i.moveOnly).length;
-    if (moveOnly) reason(ctx, "unsupported_kept", `${moveOnly} unsupported element${moveOnly === 1 ? " was" : "s were"} moved but not resized.`);
-    if (failed) reason(ctx, "adapt_partial", `${failed} element${failed === 1 ? "" : "s"} could not be re-laid out.`);
-    return {
-        type: step.type,
-        status: failed || moveOnly ? "warning" : "ok",
-        detail: `Resized to ${step.width} x ${step.height}.`
-    };
+    if (failed) reason(ctx, "adapt_partial", `${failed} element${failed === 1 ? "" : "s"} could not be resized. Check the layout.`);
+    return { type: step.type, status: failed ? "warning" : "ok", detail: `Resized to ${step.width} x ${step.height}.` };
 }
 
-function isPointWidthChanged(node: TextNode, artboard: ArtboardNode, box: Rect): boolean {
-    if (node.parent?.id !== artboard.id || !node.isStandaloneText() || layoutKind(node) !== "autoWidth") return false;
-    return Math.abs(boundsOn(node, artboard).width - box.width) > 0.5;
-}
-
+/** Text boxes to fit: translated ones, and all of them when the plan limits the number of lines. */
 function runFit(page: ActivePageNode, ctx: Ctx, step: Extract<ExecStep, { type: "fit_text" }>): StepReport {
     const { artboard } = ctx;
     const order = (role: Role) => {
         const i = step.priority.indexOf(role);
         return i === -1 ? 99 : i;
     };
-    const texts = walkPage(page)
-        .filter(e => isText(e.node))
-        .map(e => e.node as TextNode)
-        .sort((a, b) => order(ctx.roles.get(a.id) ?? "other") - order(ctx.roles.get(b.id) ?? "other"));
-    const obstacles = obstaclesOn(artboard);
-    const counts = { fits: 0, reflowed: 0, box_adjusted: 0, shrunk: 0, overflow: 0 };
+    const entries = walkPage(page);
+    const texts = entries.filter(e => isText(e.node)).map(e => e.node as TextNode);
+    const shapes = shapesOn(entries, artboard);
+    // Space taken by each text: its original box until it has been fitted, then its real bounds.
+    const taken = new Map<string, Rect>(texts.map(t => [t.id, ctx.boxes.get(t.id) ?? boundsOn(t, artboard)] as const));
     const min = Math.min(1, Math.max(0.5, step.minFontPct / 100));
     const seen = new Set<string>();
-    for (const node of texts) {
+    const fitted: { node: StandaloneTextNode; role: Role; record: FitRecord; result: FitResult }[] = [];
+    const queue = [...texts].sort((a, b) => order(ctx.roles.get(a.id) ?? "other") - order(ctx.roles.get(b.id) ?? "other"));
+    for (const node of queue) {
         const model = node.fullContent;
         if (seen.has(model.id)) continue;
         seen.add(model.id);
         const box = ctx.boxes.get(node.id);
         const role = ctx.roles.get(node.id) ?? "other";
         if (!box || layoutKind(node) === "unsupported" || model.hasUnavailableFonts() || !model.text.trim()) continue;
+        // Text that wasn't translated was resized with the design, so it still fits as designed.
+        if (!ctx.localized.has(node.id) && !step.maxLines) continue;
         if (!node.isStandaloneText()) {
             // Linked text frames clip overflow and there is no stable API to detect it: flag for review if text grew.
             if (ctx.localized.has(node.id)) reason(ctx, "linked_frame", `${roleLabel(role)}: linked text frame, check the fit manually.`);
             continue;
         }
-        const state: FitState = { box: { ...box }, orig: { ...box }, base: model.characterStyleRanges.map(r => r.fontSize), min, maxLines: step.maxLines };
-        let result: ReturnType<typeof runFitLadder>;
+        const record: FitRecord = {
+            box,
+            base: model.characterStyleRanges.map(r => r.fontSize),
+            min,
+            maxLines: step.maxLines,
+            pointText: ctx.pointText.has(node.id),
+            title: role === "headline" || role === "cta"
+        };
+        const obstacles = [...shapes, ...[...taken].filter(([id]) => id !== node.id).map(([, b]) => ({ ...b, text: true }))];
         try {
-            const measurer = measurerFor(node, artboard, state, obstacles);
-            // Text that got shorter "fits" at once, so put point text back on its anchor first.
-            if (isPointWidthChanged(node, artboard, box)) measurer.reanchor();
-            result = runFitLadder(measurer, min);
+            const result = fitOne(node, artboard, record, obstacles);
+            fitted.push({ node, role, record, result });
         } catch (error) {
             console.error("[FlowForge] fitting a text box failed", error);
             reason(ctx, "fit_failed", `${roleLabel(role)}: the text could not be fitted (${errorText(error)}). Check it on the page.`);
-            continue;
         }
+        taken.set(node.id, boundsOn(node, artboard));
+    }
+    // Text boxes that share a size in the design (list items, columns) keep sharing one after shrinking.
+    const sizeOf = (r: FitRecord) => Math.round(Math.max(1, ...r.base) * 10);
+    for (const f of fitted) {
+        const peers = fitted.filter(o => o !== f && o.role === f.role && sizeOf(o.record) === sizeOf(f.record)).map(o => o.result.scale);
+        const common = Math.max(min, Math.min(...peers, 1));
+        if (common < f.result.scale - 0.01) f.result.apply(common);
+    }
+    const counts: Record<FitResult["outcome"], number> = { fits: 0, reflowed: 0, box_adjusted: 0, shrunk: 0, overflow: 0 };
+    for (const { node, role, record, result } of fitted) {
         counts[result.outcome]++;
-        if (result.outcome === "overflow") {
-            const b = boundsOn(node, artboard);
-            const fill = Math.max(b.width / Math.max(1, state.box.width), b.height / Math.max(1, state.box.height));
-            ctx.overflows.push({
-                nodeId: node.id,
-                masterNodeId: ctx.masterIdOf.get(node.id) ?? node.id,
-                role,
-                text: model.text,
-                maxChars: estimateMaxChars(model.text.length, fill),
-                fontPct: Math.round(result.scale * 100)
-            });
-            reason(ctx, "text_overflow", `${roleLabel(role)} is still too long for its box at ${Math.round(min * 100)}% size.`);
-            try {
-                const data = JSON.stringify({ box: state.box, orig: state.orig, base: state.base, min, maxLines: step.maxLines });
-                if (data.length < 2500) node.addOnData.setItem(FIT_KEY, data);
-            } catch {
-                // addOnData quota: the shorter-text re-check then uses the current bounds.
-            }
+        if (result.outcome !== "overflow") continue;
+        const text = node.fullContent.text;
+        const wraps = layoutKind(node) === "autoHeight";
+        const pct = Math.round(result.scale * 100);
+        ctx.overflows.push({
+            nodeId: node.id,
+            masterNodeId: ctx.masterIdOf.get(node.id) ?? node.id,
+            role,
+            text,
+            maxChars: estimateMaxChars(text.length, result.scale, min, wraps),
+            fontPct: pct
+        });
+        reason(ctx, "text_overflow", `${roleLabel(role)} is long in this language, so it was reduced to ${pct}% to fit. Shorter text can be larger.`);
+        try {
+            const data = JSON.stringify(record);
+            if (data.length < 2500) node.addOnData.setItem(FIT_KEY, data);
+        } catch {
+            // addOnData quota: the shorter-text step then works from the current size.
         }
     }
     const parts = [
         counts.reflowed && `${counts.reflowed} reflowed`,
         counts.box_adjusted && `${counts.box_adjusted} box adjusted`,
         counts.shrunk && `${counts.shrunk} shrunk`,
-        counts.overflow && `${counts.overflow} still too long`
+        counts.overflow && `${counts.overflow} below ${Math.round(min * 100)}% size`
     ].filter(Boolean);
     return {
         type: step.type,
@@ -480,45 +464,56 @@ function runFit(page: ActivePageNode, ctx: Ctx, step: Extract<ExecStep, { type: 
     };
 }
 
-function build(master: ActivePageNode, req: GenerateRequest): GenerateResult {
-    const steps: StepReport[] = [];
-    const masterEntries = walkPage(master);
-    const masterTexts = readTexts(master, masterEntries);
-    let page: ActivePageNode;
-    try {
-        // master is the page visitPages made active. Per the SDK, the clone returned by cloneInPlace()
-        // starts out active too, and it is only used synchronously inside this same callback.
-        page = master.cloneInPlace();
-    } catch (error) {
-        return {
-            status: "failed",
-            pageId: null,
-            pageName: null,
-            steps: [],
-            reasons: [{ code: "clone_failed", message: `The master page could not be duplicated: ${errorText(error)}` }],
-            overflows: []
-        };
+/** Without a fit step, translated text at least keeps its place in the design. */
+function keepAnchors(page: ActivePageNode, ctx: Ctx): void {
+    for (const { node } of walkPage(page)) {
+        const box = ctx.boxes.get(node.id);
+        if (!box || !isText(node) || !ctx.localized.has(node.id)) continue;
+        const b = boundsOn(node, ctx.artboard);
+        const at = placeText(b, box, { x: 0, y: 0, width: ctx.artboard.width, height: ctx.artboard.height }, alignOf(node), false);
+        moveBy(node, ctx.artboard, at.x - b.x, at.y - b.y);
     }
-    // Tag first, so a retry can never create a duplicate of this output.
-    page.addOnData.setItem(OUT_KEY, req.idempotencyKey);
-    page.addOnData.setItem(RUN_KEY, req.runId);
-    if (req.afterPageId) {
-        const after = findPage(req.afterPageId);
-        if (after && after.id !== page.id) {
-            try {
-                editor.documentRoot.pages.moveAfter(page, after);
-            } catch {
-                // Order is cosmetic; the page is still correct.
-            }
-        }
-    }
-    const cloneEntries = walkPage(page);
+}
+
+/** What the second visit needs to know about the master: plain data only. */
+interface MasterSnapshot {
+    nodes: { id: string; type: string; role: Role | null; bounds: Rect | null }[];
+}
+
+function snapshotOf(master: ActivePageNode): MasterSnapshot {
+    const entries = walkPage(master);
+    const roles = new Map(readTexts(master, entries).map(t => [t.id, t.role] as const));
+    return {
+        nodes: entries.map(({ node, artboard }) => ({
+            id: node.id,
+            type: node.type,
+            role: roles.get(node.id) ?? null,
+            bounds: isText(node) ? boundsOn(node, artboard) : null
+        }))
+    };
+}
+
+/** True once Adobe Express measures the clone's text like the master's (see the note at the top). */
+function isSettled(entries: WalkEntry[], master: MasterSnapshot): boolean {
+    return entries.every((e, i) => {
+        const want = master.nodes[i]?.bounds;
+        if (!want || !isText(e.node) || want.width < 1 || want.height < 1) return true;
+        const b = boundsOn(e.node, e.artboard);
+        return Math.abs(b.width / want.width - 1) < 0.03 && Math.abs(b.height / want.height - 1) < 0.03;
+    });
+}
+
+/** Resizing runs first, on the untranslated design, so every text box's own space is known exactly. */
+const RUN_ORDER: ExecStep["type"][] = ["adapt_canvas", "localize_copy", "apply_brand_theme", "fit_text", "create_outputs"];
+
+function build(page: ActivePageNode, req: GenerateRequest, master: MasterSnapshot): GenerateResult {
+    const entries = walkPage(page);
     const artboard = page.artboards.first as ArtboardNode;
     const ctx: Ctx = {
         artboard,
         map: new Map(),
         boxes: new Map(),
-        topOf: new Map(),
+        pointText: new Set(),
         roles: new Map(),
         masterIdOf: new Map(),
         localized: new Set(),
@@ -526,50 +521,63 @@ function build(master: ActivePageNode, req: GenerateRequest): GenerateResult {
         reasons: [],
         review: false
     };
-    const sameShape =
-        cloneEntries.length === masterEntries.length && cloneEntries.every((e, i) => e.node.type === masterEntries[i].node.type);
+    const sameShape = entries.length === master.nodes.length && entries.every((e, i) => e.node.type === master.nodes[i].type);
     if (sameShape) {
-        cloneEntries.forEach((entry, i) => {
-            ctx.map.set(masterEntries[i].node.id, entry.node);
-            ctx.masterIdOf.set(entry.node.id, masterEntries[i].node.id);
+        entries.forEach(({ node }, i) => {
+            const from = master.nodes[i];
+            ctx.map.set(from.id, node);
+            ctx.masterIdOf.set(node.id, from.id);
+            if (from.role) ctx.roles.set(node.id, from.role);
         });
     } else {
         reason(ctx, "structure_mismatch", "The copy did not match the master's structure, so text and locked elements could not be matched.");
     }
-    for (const entry of cloneEntries) {
-        ctx.topOf.set(entry.node.id, entry.top.id);
-        if (isText(entry.node)) ctx.boxes.set(entry.node.id, boundsOn(entry.node, entry.artboard));
-    }
-    for (const t of masterTexts) {
-        const clone = ctx.map.get(t.id);
-        if (clone) ctx.roles.set(clone.id, t.role);
-    }
+    for (const { node } of entries) if (isText(node) && layoutKind(node) === "autoWidth") ctx.pointText.add(node.id);
+    const readBoxes = () => {
+        for (const e of walkPage(page)) if (isText(e.node)) ctx.boxes.set(e.node.id, boundsOn(e.node, e.artboard));
+    };
+    readBoxes();
+    const reports = new Map<ExecStep, StepReport>();
     let failedSteps = 0;
-    for (const step of req.steps) {
+    for (const step of [...req.steps].sort((a, b) => RUN_ORDER.indexOf(a.type) - RUN_ORDER.indexOf(b.type))) {
         try {
-            if (step.type === "localize_copy") steps.push(runLocalize(ctx, step));
-            else if (step.type === "apply_brand_theme") steps.push(runTheme(page, ctx, step));
-            else if (step.type === "adapt_canvas") steps.push(runAdapt(page, ctx, step));
-            else if (step.type === "fit_text") steps.push(runFit(page, ctx, step));
+            if (step.type === "adapt_canvas") {
+                reports.set(step, runAdapt(page, step, ctx));
+                readBoxes();
+            } else if (step.type === "localize_copy") {
+                reports.set(step, runLocalize(ctx, step));
+                if (!req.steps.some(s => s.type === "fit_text")) keepAnchors(page, ctx);
+            } else if (step.type === "apply_brand_theme") reports.set(step, runTheme(page, ctx, step));
+            else if (step.type === "fit_text") reports.set(step, runFit(page, ctx, step));
             else if (step.type === "create_outputs") {
                 page.name = step.name;
-                steps.push({ type: step.type, status: "ok", detail: `Named "${step.name}".` });
+                reports.set(step, { type: step.type, status: "ok", detail: `Named "${step.name}".` });
             }
         } catch (error) {
             console.error(`[FlowForge] step ${step.type} failed`, error);
             failedSteps++;
-            steps.push({ type: step.type, status: "failed", detail: errorText(error) });
+            reports.set(step, { type: step.type, status: "failed", detail: errorText(error) });
             reason(ctx, "step_failed", `A step failed: ${errorText(error)}`, false);
         }
     }
-    const status = failedSteps ? "partial" : ctx.review || ctx.reasons.some(r => r.code === "structure_mismatch") ? "needs_review" : "complete";
-    return { status, pageId: page.id, pageName: page.name ?? "", steps, reasons: ctx.reasons, overflows: ctx.overflows };
+    // Tagged only when finished, so a retry can never mistake a half-built page for a result.
+    page.addOnData.setItem(OUT_KEY, req.idempotencyKey);
+    page.addOnData.setItem(RUN_KEY, req.runId);
+    page.addOnData.removeItem(WIP_KEY);
+    const status = failedSteps ? "partial" : ctx.review ? "needs_review" : "complete";
+    return {
+        status,
+        pageId: page.id,
+        pageName: page.name ?? "",
+        steps: req.steps.flatMap(s => reports.get(s) ?? []),
+        reasons: ctx.reasons,
+        overflows: ctx.overflows
+    };
 }
 
 export async function generateOutput(req: GenerateRequest): Promise<GenerateResult> {
     const pages = editor.documentRoot.pages;
-    const all: readonly PageNode[] = pages.toArray();
-    const existing = all.find(p => p.addOnData.getItem(OUT_KEY) === req.idempotencyKey);
+    const existing = pages.toArray().find(p => p.addOnData.getItem(OUT_KEY) === req.idempotencyKey);
     if (existing) {
         return { status: "duplicate", pageId: existing.id, pageName: existing.name ?? "", steps: [], reasons: [], overflows: [] };
     }
@@ -581,20 +589,48 @@ export async function generateOutput(req: GenerateRequest): Promise<GenerateResu
         reasons: [{ code, message }],
         overflows: []
     });
-    if (all.length >= MAX_PAGES) return fail("page_limit", "The document already has 99 pages, the most an Adobe Express document can hold.");
-    const master = all.find(p => p.id === req.masterPageId);
+    // A copy left unfinished by an interrupted attempt is replaced, not kept.
+    for (const p of pages.toArray()) if (p.addOnData.getItem(WIP_KEY) === req.idempotencyKey) await retirePage(p.id);
+    if (pages.length >= MAX_PAGES) return fail("page_limit", "The document already has 99 pages, the most an Adobe Express document can hold.");
+    const master = findPage(req.masterPageId);
     if (!master) return fail("master_missing", "The master page is no longer in this document.");
+    let snapshot: MasterSnapshot | null = null;
+    let cloneId: string | null = null;
     let result: GenerateResult | null = null;
     try {
-        await pages.visitPages([master], activeMaster => {
-            result = build(activeMaster, req);
+        await pages.visitPages([master], active => {
+            snapshot = snapshotOf(active);
+            // The clone returned by cloneInPlace() is only used synchronously, inside this callback.
+            const clone = active.cloneInPlace();
+            clone.addOnData.setItem(WIP_KEY, req.idempotencyKey);
+            cloneId = clone.id;
+            const after = req.afterPageId ? findPage(req.afterPageId) : undefined;
+            if (after && after.id !== clone.id) {
+                try {
+                    pages.moveAfter(clone, after);
+                } catch {
+                    // Order is cosmetic; the page is still correct.
+                }
+            }
         });
+        // Normally the first visit is enough; a very heavy page may need another before its text is measured.
+        for (let attempt = 1; attempt <= 3 && !result; attempt++) {
+            const clone = cloneId ? findPage(cloneId) : undefined;
+            if (!clone || !snapshot) break;
+            const data: MasterSnapshot = snapshot;
+            await pages.visitPages([clone], active => {
+                if (attempt < 3 && !isSettled(walkPage(active), data)) return;
+                result = build(active, req, data);
+            });
+        }
     } catch (error) {
-        if ((error as { name?: string })?.name === constants.ErrorNames.userCancelled) return fail("cancelled", "Cancelled in Adobe Express.");
-        console.error("[FlowForge] generateOutput failed", error);
-        const failed = fail("generate_failed", `This page could not be created: ${errorText(error)}`);
-        // A half-built page tagged with this output: report it, so Retry replaces it instead of keeping it.
-        const orphan = pages.toArray().find(p => p.addOnData.getItem(OUT_KEY) === req.idempotencyKey);
+        const orphan = cloneId ? findPage(cloneId) : undefined;
+        const cancelled = (error as { name?: string })?.name === constants.ErrorNames.userCancelled;
+        if (!cancelled) console.error("[FlowForge] generateOutput failed", error);
+        const failed = cancelled
+            ? fail("cancelled", "Cancelled in Adobe Express.")
+            : fail("generate_failed", `This page could not be created: ${errorText(error)}`);
+        // Report a half-built page, so Retry replaces it instead of keeping it.
         return orphan ? { ...failed, pageId: orphan.id, pageName: orphan.name ?? "" } : failed;
     }
     return result ?? fail("generate_failed", "This page could not be created.");
@@ -603,35 +639,59 @@ export async function generateOutput(req: GenerateRequest): Promise<GenerateResu
 export async function applyText(req: ApplyTextRequest): Promise<ApplyTextResult> {
     const target = findPage(req.pageId);
     if (!target) return { ok: false, fits: false, reason: "The page is no longer in this document." };
-    let out: ApplyTextResult = { ok: false, fits: false, reason: "The text box was not found." };
+    let out: ApplyTextResult = { ok: false, fits: false, reason: "The text box was not found. It may have been deleted." };
     try {
         await editor.documentRoot.pages.visitPages([target], page => {
-            const entry = walkPage(page).find(e => e.node.id === req.nodeId);
+            const entries = walkPage(page);
+            const entry = entries.find(e => e.node.id === req.nodeId);
             if (!entry || !isText(entry.node)) return;
             const node = entry.node;
             if (node.fullContent.hasUnavailableFonts()) {
                 out = { ok: false, fits: false, reason: "This text uses a font that is not available for editing." };
                 return;
             }
-            replaceKeepingStyles(node, req.text);
-            const saved = node.addOnData.getItem(FIT_KEY);
             const artboard = entry.artboard;
-            const current = boundsOn(node, artboard);
-            const info = saved ? (JSON.parse(saved) as FitState) : null;
-            const state: FitState = info ?? { box: current, orig: current, base: node.fullContent.characterStyleRanges.map(r => r.fontSize), min: 1, maxLines: null };
-            const measurer = measurerFor(node, artboard, state, obstaclesOn(artboard));
-            // Start the shorter text from the original font size (the overflow left it at the minimum),
-            // which also puts point text back on its anchor.
-            if (info) measurer.setScale(1);
-            const result = runFitLadder(measurer, state.min);
-            if (result.outcome !== "overflow") node.addOnData.removeItem(FIT_KEY);
-            out = { ok: true, fits: result.outcome !== "overflow" };
+            const record = savedFit(node) ?? {
+                box: boundsOn(node, artboard),
+                base: node.fullContent.characterStyleRanges.map(r => r.fontSize),
+                min: 1,
+                maxLines: null,
+                pointText: layoutKind(node) === "autoWidth"
+            };
+            replaceKeepingStyles(node, req.text);
+            out = { ok: true, fits: true };
+            if (!node.isStandaloneText() || layoutKind(node) === "unsupported") return;
+            try {
+                const others = entries
+                    .filter(e => isText(e.node) && e.node.id !== node.id)
+                    .map(e => ({ ...boundsOn(e.node, e.artboard), text: true }));
+                // Starts again from the full font size, so the shorter text ends up as large as it can be.
+                const result = fitOne(node, artboard, record, [...shapesOn(entries, artboard), ...others]);
+                const fits = result.outcome !== "overflow";
+                if (fits) node.addOnData.removeItem(FIT_KEY);
+                out = { ok: true, fits, fontPct: Math.round(result.scale * 100) };
+            } catch (error) {
+                // The new text is on the page; only its size could not be adjusted.
+                console.error("[FlowForge] fitting the shorter text failed", error);
+                out = { ok: true, fits: false };
+            }
         });
     } catch (error) {
         console.error("[FlowForge] applying the shorter text failed", error);
         return { ok: false, fits: false, reason: `The shorter text couldn't be applied (${errorText(error)}). Edit it on the page.` };
     }
     return out;
+}
+
+function savedFit(node: Node): FitRecord | null {
+    try {
+        const data = JSON.parse(node.addOnData.getItem(FIT_KEY) ?? "null") as Partial<FitRecord> | null;
+        // Pages made by FlowForge 1.0.4 and earlier stored a different shape.
+        if (!data?.box || !Array.isArray(data.base) || typeof data.pointText !== "boolean") return null;
+        return data as FitRecord;
+    } catch {
+        return null;
+    }
 }
 
 export async function retirePage(pageId: string): Promise<{ ok: boolean; removed: boolean }> {
@@ -643,6 +703,7 @@ export async function retirePage(pageId: string): Promise<{ ok: boolean; removed
     } catch {
         // Removing pages is not guaranteed; retire it instead so the retry creates a fresh page.
         page.addOnData.removeItem(OUT_KEY);
+        page.addOnData.removeItem(WIP_KEY);
         page.name = `${page.name ?? "Page"} (replaced)`;
         return { ok: true, removed: false };
     }

@@ -59,7 +59,7 @@ export function buildChecks(
                   id: "nodes",
                   state: "warn",
                   title: "Supported elements",
-                  detail: `${master.unsupported.length} element${master.unsupported.length === 1 ? "" : "s"} will be copied unchanged and flagged: ${[...new Set(master.unsupported.map(u => u.reason))].slice(0, 2).join(" ")}`
+                  detail: `${master.unsupported.length} element${master.unsupported.length === 1 ? "" : "s"} worth checking on the new pages: ${[...new Set(master.unsupported.map(u => u.reason))].slice(0, 2).join(" ")}`
               }
             : { id: "nodes", state: "pass", title: "Supported elements", detail: "Every element on the master can be adapted." }
     );

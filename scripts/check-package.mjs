@@ -79,6 +79,12 @@ for (const name of names) {
     if (name.endsWith(".map")) warn(`source map in package: ${name}`);
 }
 
+for (const entry of entries.filter(e => e.name.endsWith(".js"))) {
+    if (/https?:\/\/(localhost|127\.0\.0\.1)/.test(entry.data().toString("utf8"))) {
+        fail(`${entry.name} points at a local backend. Build with BACKEND_URL=https://<your-backend> npm run package`);
+    }
+}
+
 const manifestEntry = entries.find(e => e.name === "manifest.json");
 if (!manifestEntry) {
     fail("manifest.json must be at the root of the zip");

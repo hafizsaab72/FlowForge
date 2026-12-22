@@ -96,21 +96,14 @@ const KNOWN = new Set<string>([
     T.text
 ]);
 
-/** Elements FlowForge does not transform: carried across unchanged and flagged. */
+/** Elements FlowForge can only carry across or resize as a whole. */
 export function unsupportedReason(entry: WalkEntry): string | null {
-    const { node, depth } = entry;
-    if (node.type === T.group && (node as GroupNode).maskShape) return "Masked group: copied unchanged, not resized.";
-    if (node.type === T.gridLayout) return "Grid layout: copied unchanged, not resized.";
-    if (node.type === T.group && depth >= 2) return "Complex nested group: may need a manual fix in new formats.";
+    const { node } = entry;
+    if (node.type === T.gridLayout) return "Grid layout: resized as one piece.";
     if (isText(node) && layoutKind(node) === "unsupported")
         return "Text on a path or circular text: not translated or fitted.";
-    if (!KNOWN.has(node.type)) return "Unsupported element: copied unchanged.";
+    if (!KNOWN.has(node.type)) return "Unknown element: copied as it is.";
     return null;
-}
-
-/** True for top-level nodes that are carried across but never resized (masked groups, grids, unknown nodes). */
-export function isMoveOnly(node: Node): boolean {
-    return (node.type === T.group && !!(node as GroupNode).maskShape) || node.type === T.gridLayout || !KNOWN.has(node.type);
 }
 
 function label(node: Node): string {

@@ -9,20 +9,8 @@ import type {
     Overflow,
     PageInfo
 } from "../src/models/DocumentSandboxApi";
-import {
-    estimateMaxChars,
-    growBox,
-    inferRoles,
-    insideRect,
-    mapColor,
-    missingProtected,
-    planAdapt,
-    runFitLadder,
-    tokenMap,
-    transformRect,
-    type FitMeasurer,
-    type Rect
-} from "../src/models/logic";
+import { estimateMaxChars, fitText, planAdapt, type FitNode, type FitResult, type Obstacle } from "../src/models/layout";
+import { inferRoles, mapColor, missingProtected, tokenMap, type Rect } from "../src/models/logic";
 import { MAX_PAGES, ROLES, type Reason, type Role, type StepReport } from "../src/models/pipeline";
 
 /**
@@ -36,6 +24,14 @@ import { MAX_PAGES, ROLES, type Reason, type Role, type StepReport } from "../sr
  */
 
 type Kind = "text" | "rect" | "image";
+interface FitRecord {
+    box: Rect;
+    base: number;
+    min: number;
+    maxLines: number | null;
+    pointText: boolean;
+    title?: boolean;
+}
 interface FNode {
     id: string;
     kind: Kind;
@@ -51,7 +47,7 @@ interface FNode {
     bold?: boolean;
     font?: string;
     editable?: boolean;
-    fit?: { box: Rect; orig: Rect; base: number; min: number; maxLines: number | null };
+    fit?: FitRecord;
 }
 interface FPage {
     id: string;
@@ -190,43 +186,42 @@ function readPage(page: FPage): MasterContext {
     };
 }
 
-function measurer(n: FNode, page: FPage, state: { box: Rect; orig: Rect; base: number; maxLines: number | null }, obstacles: Rect[]): FitMeasurer {
-    const anchor = () => {
-        n.cx = state.box.x + state.box.width / 2;
-        n.cy = n.h > state.orig.height + 0.5 ? state.orig.y + n.h / 2 : state.orig.y + state.orig.height / 2;
-    };
-    return {
-        fits() {
-            const b = rectOf(n);
-            if (!insideRect(b, state.box, Math.max(2, state.box.width * 0.01))) return false;
-            if (!insideRect(b, { x: 0, y: 0, width: page.width, height: page.height }, 1)) return false;
-            if (state.maxLines && Math.round(n.h / ((n.fontSize ?? 16) * LINE)) > state.maxLines) return false;
-            return true;
+/** Same fitting as the real sandbox (src/models/layout.ts), with the character-width text model. */
+function fitOne(n: FNode, page: FPage, record: FitRecord): FitResult {
+    const { box, base } = record;
+    const text = n.text ?? "";
+    const lines = text.split("\n");
+    const word = Math.max(...text.split(/\s+/).map(w => w.length), 1);
+    const node: FitNode = {
+        natural: {
+            width: Math.max(...lines.map(l => l.length), 1) * base * CHAR,
+            height: lines.length * base * LINE,
+            lines: lines.length,
+            longestWord: word * base * CHAR
         },
-        reflow() {
-            if (n.layout !== "autoWidth" || !/\s/.test((n.text ?? "").trim()) || n.w <= state.box.width) return false;
-            n.layout = "autoHeight";
-            n.w = state.box.width;
+        layout(width, scale) {
+            n.fontSize = Math.max(1, base * scale);
+            if (width === null) n.layout = "autoWidth";
+            else if (width !== "keep") {
+                n.layout = "autoHeight";
+                n.w = width;
+            }
             layoutText(n);
-            anchor();
-            return true;
+            return { width: n.w, height: n.h };
         },
-        adjustBox() {
-            const grown = growBox(state.box, page, obstacles);
-            if (grown.width <= state.box.width + 0.5 && grown.height <= state.box.height + 0.5) return false;
-            state.box = grown;
-            if (n.layout === "autoHeight") n.w = grown.width;
-            layoutText(n);
-            anchor();
-            return true;
-        },
-        setScale(scale: number) {
-            n.fontSize = Math.max(1, state.base * scale);
-            layoutText(n);
-            anchor();
+        moveTo(x, y) {
+            n.cx = x + n.w / 2;
+            n.cy = y + n.h / 2;
         }
     };
+    const obstacles: Obstacle[] = page.nodes
+        .filter(o => o !== n && !(o.w >= page.width * 0.95 && o.h >= page.height * 0.95))
+        .map(o => ({ ...(boxesOf.get(o.id) ?? rectOf(o)), text: o.kind === "text" }));
+    return fitText(node, { box, page, obstacles, align: "c", pointText: record.pointText, rotated: false, min: record.min, maxLines: record.maxLines, title: record.title });
 }
+
+/** Original boxes of text that has not been fitted yet (node id -> box). */
+const boxesOf = new Map<string, Rect>();
 
 function generate(req: GenerateRequest): GenerateResult {
     const master = doc.pages.find(p => p.id === req.masterPageId);
@@ -250,7 +245,9 @@ function generate(req: GenerateRequest): GenerateResult {
     doc.pages.splice((after >= 0 ? after : doc.pages.indexOf(master)) + 1, 0, page);
     doc.current = page.id;
 
-    const boxes = new Map(page.nodes.filter(n => n.kind === "text").map(n => [n.id, rectOf(n)] as const));
+    const readBoxes = () => page.nodes.filter(n => n.kind === "text").forEach(n => boxesOf.set(n.id, rectOf(n)));
+    readBoxes();
+    const localized = new Set<string>();
     const steps: StepReport[] = [];
     const reasons: Reason[] = [];
     const overflows: Overflow[] = [];
@@ -259,7 +256,10 @@ function generate(req: GenerateRequest): GenerateResult {
         reasons.push({ code, message });
         review = true;
     };
-    for (const step of req.steps) {
+    // Resizing runs before translating, like the real sandbox; reports keep the plan's order.
+    const reports = new Map<string, StepReport>();
+    const adaptFirst = [...req.steps].sort((a, b) => Number(b.type === "adapt_canvas") - Number(a.type === "adapt_canvas"));
+    for (const step of adaptFirst) {
         if (step.type === "localize_copy") {
             let done = 0;
             let skipped = 0;
@@ -274,6 +274,7 @@ function generate(req: GenerateRequest): GenerateResult {
                 const source = n.text ?? "";
                 n.text = t.text;
                 layoutText(n);
+                localized.add(n.id);
                 done++;
                 const missing = missingProtected(source, n.text, step.protectedStrings);
                 if (missing.length) flag("protected_missing", `${roleLabel(roles.get(n.id) ?? "other")}: protected term "${missing[0]}" is missing from the translation.`);
@@ -302,30 +303,24 @@ function generate(req: GenerateRequest): GenerateResult {
         } else if (step.type === "adapt_canvas") {
             const from = { width: page.width, height: page.height };
             if (from.width !== step.width || from.height !== step.height) {
-                const targets = planAdapt(page.nodes.map(n => ({ id: n.id, bounds: rectOf(n) })), from, { width: step.width, height: step.height }, step.strategy);
+                const items = page.nodes.map(n => ({ id: n.id, bounds: rectOf(n), hasText: n.kind === "text" }));
+                const targets = planAdapt(items, from, { width: step.width, height: step.height }, step.strategy);
                 page.width = step.width;
                 page.height = step.height;
                 page.nodes.forEach((n, i) => {
                     const t = targets[i];
-                    const old = rectOf(n);
-                    const oldC = { x: n.cx, y: n.cy };
                     if (t.cover) {
                         n.w = t.cover.width;
                         n.h = t.cover.height;
-                    } else if (n.kind === "text") {
-                        n.fontSize = (n.fontSize ?? 16) * t.scale;
-                        if (n.layout === "autoHeight") n.w *= t.scale;
-                        layoutText(n);
                     } else {
                         n.w *= t.scale;
                         n.h *= t.scale;
+                        if (n.kind === "text") n.fontSize = (n.fontSize ?? 16) * t.scale;
                     }
                     n.cx = t.center.x;
                     n.cy = t.center.y;
-                    const box = boxes.get(n.id);
-                    if (box) boxes.set(n.id, transformRect(box, oldC, t.center, t.cover ? 1 : t.scale));
-                    void old;
                 });
+                readBoxes();
             }
             steps.push({ type: step.type, status: "ok", detail: `Resized to ${step.width} x ${step.height}.` });
         } else if (step.type === "fit_text") {
@@ -334,44 +329,46 @@ function generate(req: GenerateRequest): GenerateResult {
                 const i = step.priority.indexOf(roles.get(id) ?? "other");
                 return i === -1 ? 99 : i;
             };
-            const obstacles = page.nodes.filter(n => n.kind !== "text").map(rectOf);
             const min = Math.min(1, Math.max(0.5, step.minFontPct / 100));
             for (const n of page.nodes.filter(x => x.kind === "text" && x.editable !== false).sort((a, b) => order(a.id) - order(b.id))) {
-                const box = boxes.get(n.id);
-                if (!box) continue;
-                const state = { box: { ...box }, orig: { ...box }, base: n.fontSize ?? 16, maxLines: step.maxLines };
-                const result = runFitLadder(measurer(n, page, state, obstacles), min);
+                const box = boxesOf.get(n.id);
+                if (!box || (!localized.has(n.id) && !step.maxLines)) continue;
+                const record: FitRecord = { box, base: n.fontSize ?? 16, min, maxLines: step.maxLines, pointText: n.layout === "autoWidth", title: ["headline", "cta"].includes(roles.get(n.id) ?? "") };
+                const result = fitOne(n, page, record);
+                boxesOf.delete(n.id);
                 counts[result.outcome]++;
                 if (result.outcome === "overflow") {
-                    const b = rectOf(n);
-                    const fill = Math.max(b.width / state.box.width, b.height / state.box.height);
                     const role = roles.get(n.id) ?? "other";
-                    overflows.push({ nodeId: n.id, masterNodeId: masterIdOf.get(n.id) ?? n.id, role, text: n.text ?? "", maxChars: estimateMaxChars((n.text ?? "").length, fill), fontPct: Math.round(result.scale * 100) });
-                    n.fit = { box: state.box, orig: state.orig, base: state.base, min, maxLines: step.maxLines };
-                    flag("text_overflow", `${roleLabel(role)} is still too long for its box at ${Math.round(min * 100)}% size.`);
+                    const chars = (n.text ?? "").length;
+                    const pct = Math.round(result.scale * 100);
+                    overflows.push({ nodeId: n.id, masterNodeId: masterIdOf.get(n.id) ?? n.id, role, text: n.text ?? "", maxChars: estimateMaxChars(chars, result.scale, min, n.layout === "autoHeight"), fontPct: pct });
+                    n.fit = record;
+                    flag("text_overflow", `${roleLabel(role)} is long in this language, so it was reduced to ${pct}% to fit. Shorter text can be larger.`);
                 }
             }
-            const parts = [counts.reflowed && `${counts.reflowed} reflowed`, counts.box_adjusted && `${counts.box_adjusted} box adjusted`, counts.shrunk && `${counts.shrunk} shrunk`, counts.overflow && `${counts.overflow} still too long`].filter(Boolean);
+            const parts = [counts.reflowed && `${counts.reflowed} reflowed`, counts.box_adjusted && `${counts.box_adjusted} box adjusted`, counts.shrunk && `${counts.shrunk} shrunk`, counts.overflow && `${counts.overflow} below ${Math.round(min * 100)}% size`].filter(Boolean);
             steps.push({ type: step.type, status: counts.overflow ? "warning" : "ok", detail: parts.length ? `${parts.join(", ")}.` : "All text fits." });
         } else if (step.type === "create_outputs") {
             page.name = step.name;
             steps.push({ type: step.type, status: "ok", detail: `Named "${step.name}".` });
         }
     }
-    return { status: review ? "needs_review" : "complete", pageId: page.id, pageName: page.name, steps, reasons, overflows };
+    page.nodes.forEach(n => boxesOf.delete(n.id));
+    for (const r of steps) reports.set(r.type, r);
+    const ordered = req.steps.flatMap(s => reports.get(s.type) ?? []);
+    return { status: review ? "needs_review" : "complete", pageId: page.id, pageName: page.name, steps: ordered, reasons, overflows };
 }
 
 function applyTextSync(req: ApplyTextRequest): ApplyTextResult {
     const page = doc.pages.find(p => p.id === req.pageId);
     const n = page?.nodes.find(x => x.id === req.nodeId);
     if (!page || !n) return { ok: false, fits: false, reason: "The text box was not found." };
+    const record = n.fit ?? { box: rectOf(n), base: n.fontSize ?? 16, min: 1, maxLines: null, pointText: n.layout === "autoWidth" };
     n.text = req.text;
-    n.fontSize = n.fit?.base ?? n.fontSize;
-    layoutText(n);
-    const fit = n.fit ?? { box: rectOf(n), orig: rectOf(n), base: n.fontSize ?? 16, min: 1, maxLines: null };
-    const result = runFitLadder(measurer(n, page, { ...fit, box: { ...fit.box } }, page.nodes.filter(x => x.kind !== "text").map(rectOf)), fit.min);
-    if (result.outcome !== "overflow") delete n.fit;
-    return { ok: true, fits: result.outcome !== "overflow" };
+    const result = fitOne(n, page, record);
+    const fits = result.outcome !== "overflow";
+    if (fits) delete n.fit;
+    return { ok: true, fits, fontPct: Math.round(result.scale * 100) };
 }
 
 // ---------------------------------------------------------------- page strip ----

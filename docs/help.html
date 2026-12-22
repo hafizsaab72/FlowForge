@@ -125,13 +125,13 @@
     <tr><td>Complete</td><td>The page was created and every step was applied.</td></tr>
     <tr><td>Partial</td><td>The page was created, but part of it could not be adapted. The reason tells you what to fix by hand.</td></tr>
     <tr><td>Failed</td><td>The page could not be created. Use <strong class="ui">Retry failed</strong>.</td></tr>
-    <tr><td>Needs review</td><td>The page was created, but something needs your eye, for example text that still does not fit.</td></tr>
+    <tr><td>Needs review</td><td>The page was created, but something needs your eye, for example text that is smaller than your minimum.</td></tr>
   </tbody>
 </table>
 </div>
 <p>Click any output to go to its page in the document.</p>
 <h3>When translated text is too long</h3>
-<p>FlowForge first reflows the text (one-line text that sits directly on the page instead gets more room on its line, inside the page margins), then adjusts the text box, then shrinks the text down to the minimum size you set. Text keeps its alignment while it changes: a title that looks centred stays centred, and right-aligned text keeps its right edge. If it is still too long, the summary shows a shorter AI suggestion. Choose <strong class="ui">Use shorter text</strong> to apply it, or <strong class="ui">Keep for review</strong> to leave the text as it is and keep the page marked Needs review. FlowForge never hides a problem.</p>
+<p>FlowForge uses the free space around the text, without touching other text or shapes. One-line text and short titles become slightly smaller if that keeps them on the same number of lines. Longer text wraps, then shrinks down to the minimum size you set. Text keeps its alignment while it changes: a title that looks centred stays centred, and right-aligned text keeps its right edge. If text needs to go below your minimum, FlowForge makes it smaller so nothing overlaps, and marks the page Needs review. The summary then shows a shorter AI suggestion, which can be larger. Choose <strong class="ui">Use shorter text</strong> to apply it, or <strong class="ui">Keep for review</strong> to leave the text as it is and keep the page marked Needs review. FlowForge never hides a problem.</p>
 <p><strong class="ui">Retry failed</strong> runs the failed outputs again. It is safe to use: it does not create duplicate pages. Click <strong class="ui">Done</strong> when you have finished.</p>
 
 <h2 id="reuse">6. Save and reuse a pipeline</h2>
