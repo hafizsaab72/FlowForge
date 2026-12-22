@@ -425,7 +425,6 @@ def test_plan_draft_text_is_safety_checked(client):
                 "type": "adapt_canvas",
                 "params": {
                     "formats": [{"id": None, "name": "sieg heil", "width": 1000, "height": 1000}],
-                    "strategy": None,
                 },
             },
         )

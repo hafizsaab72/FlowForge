@@ -15,7 +15,7 @@ import re
 from typing import Any
 
 from app.flowforge.catalog import DEFAULT_PRIORITY, FORMAT_PRESETS, TONES
-from app.flowforge.policy import CANONICAL_ORDER, DEFAULT_MIN_FONT_PCT, DEFAULT_NAMING, DEFAULT_STRATEGY
+from app.flowforge.policy import CANONICAL_ORDER, DEFAULT_MIN_FONT_PCT, DEFAULT_NAMING
 
 NO_PALETTE_NOTE = "No saved palette matched. Pick one in the plan."
 
@@ -332,7 +332,7 @@ def theme_params(palette_id: str | None) -> dict:
 
 
 def adapt_params(formats: list[dict]) -> dict:
-    return {"formats": [dict(fmt) for fmt in formats], "strategy": DEFAULT_STRATEGY}
+    return {"formats": [dict(fmt) for fmt in formats]}
 
 
 def fit_params(min_pct: int = DEFAULT_MIN_FONT_PCT, max_lines: int | None = None) -> dict:

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from app.flowforge.catalog import FORMAT_PRESETS, normalize_hex, resolve_locale, slugify
@@ -828,3 +830,9 @@ def test_random_hostile_pipelines_never_crash_and_ok_means_well_formed():
                 assert len(set(names)) == len(names)
                 if mode != "save":
                     assert result["output_count"] <= max(0, 99 - max(0, ctx.existing_pages))
+
+
+def test_the_model_does_not_choose_the_resize_style():
+    from app.flowforge.planner import PLAN_SCHEMA, SYSTEM
+
+    assert "scale_fit" not in json.dumps(PLAN_SCHEMA) + SYSTEM
