@@ -170,6 +170,26 @@ def restore(output: str, masked: Masked) -> tuple[str, list[str]]:
 
 
 # ---------------------------------------------------------------------------
+# Garbled characters
+# ---------------------------------------------------------------------------
+
+# Some models now and then return "à" (U+00E0) as a no-break space (U+00A0): "creativit\u00a0 festiva".
+# A real no-break space stands between a word and a number, a unit or punctuation such as "!" or "»", so one
+# next to a space, a line end, a comma, a full stop or a hyphen is a lost letter.
+_LOST_A_RE = re.compile(r"\u00a0(?=[ \n,.)]|-\w|$)|(?:(?<=[ \n(])|^)\u00a0")
+_LOCALES_WITH_A_GRAVE = {"fr", "it", "pt"}
+_GARBLED_RE = re.compile(r"[\x00-\x08\x0e-\x1f\x7f-\x9f\ufffd]")
+
+
+def repair(output: str, locale: str) -> tuple[str, bool]:
+    """(text with garbled characters repaired, whether anything had to be dropped)."""
+    text = _LOST_A_RE.sub("à" if locale in _LOCALES_WITH_A_GRAVE else "", output)
+    lost = locale not in _LOCALES_WITH_A_GRAVE and text != output
+    cleaned = _GARBLED_RE.sub("", text)
+    return cleaned, lost or cleaned != text
+
+
+# ---------------------------------------------------------------------------
 # Prompts and mocks
 # ---------------------------------------------------------------------------
 
@@ -271,6 +291,7 @@ def translate_items(
 
     roles = {f"t{i}": item.get("role") or "other" for i, item in enumerate(items)}
     outputs: dict[str, str] = {}
+    garbled: set[str] = set()
     feedback = ""
     for attempt in range(2):
         if not pending:
@@ -287,20 +308,27 @@ def translate_items(
         response = complete_json(
             TRANSLATE_TASK, system, json.dumps(payload, ensure_ascii=False) + feedback, TRANSLATE_SCHEMA
         )
-        by_id = {entry["id"]: entry["text"] for entry in response.get("items", []) if isinstance(entry, dict)}
+        by_id: dict[str, str] = {}
+        garbled.clear()
+        for entry in response.get("items", []):
+            if isinstance(entry, dict):
+                by_id[entry["id"]], lossy = repair(entry["text"], locale)
+                if lossy:
+                    garbled.add(entry["id"])
         retry: list[str] = []
         for key in pending:
             if key in by_id:
                 outputs[key] = by_id[key]
-            if key not in by_id or check_tokens(by_id[key], masks[key]):
+            if key not in by_id or key in garbled or check_tokens(by_id[key], masks[key]):
                 retry.append(key)
         if not retry or attempt == 1:
             break
-        logger.info("translate: %d items lost tokens, retrying once", len(retry))
+        logger.info("translate: %d items lost tokens or characters, retrying once", len(retry))
         pending = retry
         feedback = (
             "\n\nIn your previous answer some items were missing, or changed, dropped or repeated their ⟦…⟧ "
-            "tokens. Translate these items again and keep every token exactly once, unchanged."
+            "tokens, or had garbled letters. Translate these items again: keep every token exactly once, unchanged, "
+            "and write accented letters correctly."
         )
 
     if any(key not in outputs for key in masks):
@@ -349,7 +377,7 @@ def shorten_text(
         response = complete_json(
             SHORTEN_TASK, system, json.dumps(payload, ensure_ascii=False) + feedback, SHORTEN_SCHEMA
         )
-        candidate, missing = restore(str(response.get("text", "")).strip(), masked)
+        candidate, missing = restore(repair(str(response.get("text", "")).strip(" \t\r\n"), locale)[0], masked)
         if best is None or (not missing and (best[1] or len(candidate) < len(best[0]))):
             best = (candidate, missing)
         if not missing and len(candidate) <= max_chars:

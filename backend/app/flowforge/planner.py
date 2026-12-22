@@ -132,7 +132,9 @@ SYSTEM = (
     "2. apply_brand_theme: swap colours. params: palette_id (an id from SAVED PALETTES or null), tokens "
     '(colour pairs [{"from": "#RRGGBB", "to": "#RRGGBB"}], empty when a palette is used), locked_node_ids ([]).\n'
     "3. adapt_canvas: new page sizes. params: formats (use a preset id with its name and size, or id null with "
-    f"a name and a custom width/height in pixels), strategy ({' | '.join(STRATEGIES)}).\n"
+    f"a name and a custom width/height in pixels), strategy ({' | '.join(STRATEGIES)}). Use cover_background: "
+    "the background fills the new page. Use scale_fit only when the user asks for empty margins or nothing "
+    "cropped.\n"
     "4. fit_text: shrink text that no longer fits. params: min_font_pct (50-100, default 70), max_lines (or "
     "null), priority (text roles, most important first). Include it whenever localize_copy or adapt_canvas is "
     "used, after both.\n"

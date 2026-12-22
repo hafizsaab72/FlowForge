@@ -348,3 +348,40 @@ def test_shorten_validation_and_safety(client):
     assert shorten(client, "texto largo", 5, locale="ja").status_code == 400
     blocked = shorten(client, "sieg heil y mas", 10)
     assert blocked.status_code == 422 and blocked.json()["error"]["code"] == "content_blocked"
+
+
+@pytest.mark.parametrize(
+    ("locale", "raw", "fixed"),
+    [
+        ("it", "un mondo di creativit\u00a0 festiva!", "un mondo di creatività festiva!"),
+        ("it", "Qualit\u00a0", "Qualità"),
+        ("fr", "Voil\u00a0, rendez-vous l\u00a0-bas \u00a0 midi", "Voilà, rendez-vous là-bas à midi"),
+        ("fr", "Un monde festif\u00a0! 10\u00a0h - 16\u00a0h", "Un monde festif\u00a0! 10\u00a0h - 16\u00a0h"),
+        ("de", "Größe über Straße", "Größe über Straße"),
+    ],
+)
+def test_lost_accented_letter_is_repaired(locale, raw, fixed):
+    assert translation.repair(raw, locale) == (fixed, False)
+
+
+def test_garbled_letter_is_retried_then_cleaned(client):
+    answers = ["Gr\ufffd\ufffde", "Größe"]
+
+    calls: list[int] = []
+
+    def answer(req):
+        ids = [item["id"] for item in translation._payload(req.user)["items"]]
+        text = answers[min(len(calls), 1)]
+        calls.append(1)
+        return {"items": [{"id": i, "text": text} for i in ids]}
+
+    register_mock(translation.TRANSLATE_TASK, answer)
+    body = translate(client, [{"id": "a", "text": "Size"}], locale="de").json()
+    assert body["items"][0]["text"] == "Größe"
+    assert len(calls) == 2
+
+
+def test_shortened_text_keeps_the_accented_letter(client):
+    register_mock(translation.SHORTEN_TASK, lambda req: {"text": "Creativit\u00a0"})
+    result = translation.shorten_text("it", "Creatività festiva per tutti", None, 12, "body", [], None)
+    assert result["text"] == "Creatività"
